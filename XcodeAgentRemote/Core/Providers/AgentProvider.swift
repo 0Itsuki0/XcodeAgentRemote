@@ -74,7 +74,6 @@ nonisolated protocol AgentProvider: SendableMetatype {
 
 nonisolated extension AgentProvider {
     static var storedProviderIdentifier: String { agent.rawValue }
-    static func selectedModel(sessionID: String) -> AgentModel? { nil }
 }
 
 /// The providers implemented so far.

@@ -70,4 +70,32 @@ nonisolated extension ClaudeProvider: AgentProvider {
         }
         return nil
     }
+
+    static func selectedModel(sessionID: String) -> AgentModel? {
+        guard let transcript = try? transcriptFile(sessionID: sessionID),
+            let data = try? Data(contentsOf: transcript)
+        else { return nil }
+        return selectedModel(
+            in: data,
+            models: AgentProviders.info(for: agent).models
+        )
+    }
+
+    /// The model of the latest main-chain assistant message (`message.model`), skipping `<synthetic>` ones.
+    static func selectedModel(in data: Data, models: [AgentModel]) -> AgentModel? {
+        for line in data.split(separator: UInt8(ascii: "\n")).reversed() {
+            guard
+                let entry = try? JSONDecoder().decode(
+                    TranscriptModel.self,
+                    from: Data(line)
+                ),
+                entry.type == "assistant",
+                entry.isSidechain != true,
+                let model = entry.message?.model,
+                model != "<synthetic>"
+            else { continue }
+            return models.first { $0.id == model || $0.resolvedModel == model }
+        }
+        return nil
+    }
 }

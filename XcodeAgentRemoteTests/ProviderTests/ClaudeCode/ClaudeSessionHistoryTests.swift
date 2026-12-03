@@ -49,6 +49,26 @@
             var result: String?
         }
 
+        @Test func selectedModelUsesLatestAssistantMessage() {
+            let opus = AgentModel(id: "opus", name: "Opus", resolvedModel: "claude-opus-5-5", isAvailable: true, supportsAutoMode: true)
+            let haiku = AgentModel(id: "haiku", name: "Haiku", resolvedModel: "claude-haiku-5-5", isAvailable: true, supportsAutoMode: true)
+            let models = [opus, haiku]
+            let rows = #"""
+            {"type":"assistant","message":{"model":"claude-opus-5-5"}}
+            {"type":"assistant","message":{"model":"claude-haiku-5-5"}}
+            {"type":"assistant","isSidechain":true,"message":{"model":"claude-opus-5-5"}}
+            {"type":"assistant","message":{"model":"<synthetic>"}}
+            {"type":"user","message":{"model":"claude-opus-5-5"}}
+            {"type":
+            """#
+            #expect(ClaudeProvider.selectedModel(in: Data(rows.utf8), models: models) == haiku)
+            #expect(ClaudeProvider.selectedModel(in: Data(#"{"type":"assistant","message":{"model":"opus"}}"#.utf8), models: models) == opus)
+            let unknown = rows + "\n" + #"{"type":"assistant","message":{"model":"unknown"}}"#
+            #expect(ClaudeProvider.selectedModel(in: Data(unknown.utf8), models: models) == nil)
+            #expect(ClaudeProvider.selectedModel(in: Data(rows.utf8), models: []) == nil)
+            #expect(ClaudeProvider.selectedModel(in: Data(), models: models) == nil)
+        }
+
         @Test func decodesSessionWrittenByClaude() throws {
             let folder = FileManager.default.temporaryDirectory.appending(
                 path: "ClaudeSessionHistoryTests-\(UUID().uuidString)"

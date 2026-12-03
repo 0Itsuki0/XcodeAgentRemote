@@ -87,4 +87,12 @@ nonisolated extension ClaudeProvider {
     struct TranscriptCWD: Decodable {
         var cwd: String?
     }
+
+    /// A transcript line's `message.model`.
+    struct TranscriptModel: Decodable {
+        struct Message: Decodable { var model: String? }
+        var type: String
+        var isSidechain: Bool?
+        var message: Message?
+    }
 }
