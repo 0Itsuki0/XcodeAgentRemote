@@ -206,6 +206,12 @@ nonisolated enum XcodeChat {
             && (try? provider.transcriptFile(sessionID: sessionID)) == nil
         let startDate = Date()
         let records = ToolUseRecords()
+        let chatID = conversation.id
+        defer {
+            if let assignedID = records.sessionID, !ChatStore.sameID(assignedID, sessionID) {
+                RunningSessions.remove(assignedID)
+            }
+        }
         let request = TurnRequest(
             workingDirectory: workingDirectory,
             sessionID: sessionID,
@@ -214,7 +220,21 @@ nonisolated enum XcodeChat {
             permissionMode: permissionMode(for: permissionModeOverride),
             permissionTimeout: permissionTimeout,
             records: records,
-            repeatedAnswer: repeatedAnswer
+            repeatedAnswer: repeatedAnswer,
+            sessionStarted: { assignedID in
+                if !ChatStore.sameID(assignedID, sessionID) {
+                    guard RunningSessions.insert(assignedID) else {
+                        throw XcodeChatError.conversationRunning(conversationID: chatID)
+                    }
+                }
+                records.setSessionID(assignedID)
+                guard var chat = ChatStore.Chat.load(store: store, id: chatID) else {
+                    // New chats are first saved with their completed turn below.
+                    return
+                }
+                try chat.setSessionID(assignedID)
+                try chat.save()
+            }
         )
         let (events, agentError) = try await runAgent(
             provider: provider,
@@ -223,6 +243,9 @@ nonisolated enum XcodeChat {
             continuation: continuation
         )
         let finishedDate = Date()
+        if let assignedID = records.sessionID {
+            try conversation.setSessionID(assignedID)
+        }
         let snapshotAfter = try ChatStore.writeGitSnapshot(
             store: store,
             workingDirectory: workingDirectory

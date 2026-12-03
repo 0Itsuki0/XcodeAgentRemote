@@ -92,7 +92,7 @@ and approve or deny it from the phone
 | Agent | Support State |
 | --- | --- |
 | claude (claude code) | ✅ |
-| codex | Working! |
+| codex | ✅ |
 | antigravity | Probably never |
 | copilot | Probably never |
 
@@ -600,7 +600,7 @@ What that means for the app:
 - plans (ExitPlanMode): approved (then it runs), rejected with feedback (nothing runs)
     - both directly on the Mac and through the server
 - cancelling a turn stops the agent, the turn is not saved
-- errors: unknown chat, missing project, missing store, agent not implemented (e.g. codex)
+- errors: unknown chat, missing project, missing store, agent not implemented (e.g. antigravity)
 - server + iOS client code (run from the Mac, against the app's server code)
     - `/health`, `/projects`, `/conversations`
     - message → permission request → answer → … : each response ends where the turn waits for an answer, the answer's response continues the turn
@@ -773,6 +773,51 @@ data: {"type":"assistant_message","text":"DENIED"}
 ### Implement A New Agent Provider
 
 A provider is one type conforming to `AgentProvider` (`Providers/AgentProvider.swift`), in its own folder `Providers/<Name>/`, the way `Providers/Claude/` does it for Claude. Everything else (Xcode's chat files, the server, the iOS app) only talks to the protocol.
+
+#### Codex
+
+`Providers/Codex/` uses Xcode's bundled `codex app-server` over JSON-RPC. The confirmed configuration is
+`CODEX_HOME=~/Library/Developer/Xcode/CodingAssistant/codex`, model cache key `IDEChatGatewayModels.codex`,
+and model identifier `codex`. The Xcode MCP bridge and system prompt are supplied when launching a turn.
+Xcode-created Codex chats store `providerIdentifier.builtIn._0.gms` with model identifier `codex`.
+Provider lookup resolves that pair to the `codex` executable; the earlier app-created `codex` key is also readable.
+`thread/start` assigns the real session id; `TurnRequest.sessionStarted` registers it with `RunningSessions`.
+An existing chat's configuration is updated immediately; a new chat is saved with that id when its turn is recorded.
+An existing thread uses `thread/resume`, then `turn/start`.
+
+Observed native events (ids and paths shortened):
+
+```json
+{"method":"item/started","params":{"item":{"type":"commandExecution","id":"exec-command","command":"/bin/zsh -lc 'touch /tmp/example'","cwd":"/tmp","status":"inProgress"}}}
+{"method":"item/commandExecution/requestApproval","id":0,"params":{"itemId":"exec-command","threadId":"thread","turnId":"turn","command":"/bin/zsh -lc 'touch /tmp/example'"}}
+{"id":0,"result":{"decision":"accept"}}
+{"method":"item/completed","params":{"item":{"type":"commandExecution","id":"exec-command","status":"completed","exitCode":0}}}
+{"method":"item/started","params":{"item":{"type":"agentMessage","id":"call-question","delivery":"async","questions":[{"title":"Which color?","options":["Red","Green","Blue"]}],"text":"Which color?"}}}
+```
+
+Commands become `exec_command` events and file changes become `apply_patch` events. Blocking questions use
+`item/tool/requestUserInput`; asynchronous questions use the message item's structured `questions`, answered
+with `turn/steer`. All user interactions go through the existing `RunningTurn`, `RunningTurns`,
+`PendingUserRequestHandler`, and `PendingToolUses` flow. No answer within the timeout declines the request.
+Native plan choices are questions about a proposed plan; Codex has no Claude `ExitPlanMode` call.
+
+Rollouts live under `sessions/YYYY/MM/DD/rollout-…-<session id>.jsonl` (or `archived_sessions`). For example:
+
+```json
+{"type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}}
+{"type":"event_msg","payload":{"type":"user_message","message":"Run the command."}}
+{"type":"response_item","payload":{"type":"custom_tool_call","name":"exec","call_id":"call-script","input":"const r = await tools.exec_command({cmd:'echo marker'}); text(r.output);"}}
+{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call-script","output":[{"type":"input_text","text":"marker"}]}}
+```
+
+Code-mode rollouts contain the enclosing script, whose id differs from its live command ids, and omit command
+approval callbacks. The provider retains its normalized turn events in memory for this app session so history
+preserves those command ids, requests, and answers. It adds no journal on disk. After restarting the app, history
+comes from the native rollout. Killed turns keep their unanswered requests in memory; answering resumes the
+native thread and reuses the existing repeat/answer handling. An interrupted call with no result in an earlier
+turn remains a historical tool call once the session continues, rather than an actionable pending request.
+Codex history and scenarios are tested separately
+in `CodexHistoryTests`, `CodexScenarioTests`, and `CodexEndpointTests`.
 
 #### Step by step
 

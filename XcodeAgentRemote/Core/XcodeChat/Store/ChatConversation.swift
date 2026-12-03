@@ -57,10 +57,7 @@ nonisolated extension ChatStore {
             )
         }
         guard
-            let agent = metadata?.chatModelDefinitionIdentifier?
-                .providerIdentifier?.builtIn?._0.keys.first.flatMap(
-                    AgentProviderName.init(rawValue:)
-                )
+            let agent = metadata?.chatModelDefinitionIdentifier?.agent
         else {
             throw XcodeChatError.unknownAgent(conversationID: conversationID)
         }
@@ -262,17 +259,16 @@ nonisolated extension ChatStore {
             return Chat(store: store, id: id, plist: plist)
         }
 
-        /// The agent this chat uses: the key under `chatModelDefinitionId.providerIdentifier.builtIn._0`; nil if it is
-        /// missing or not one of the agents Xcode can run.
+        /// The executable agent resolved from the stored provider and model identifiers.
         var agent: AgentProviderName? {
             let model = plist["chatModelDefinitionId"] as? [String: Any]
             let provider = model?["providerIdentifier"] as? [String: Any]
             let builtIn =
                 (provider?["builtIn"] as? [String: Any])?["_0"]
                 as? [String: Any]
-            return builtIn?.keys.first.flatMap(
-                AgentProviderName.init(rawValue:)
-            )
+            return AgentProviders.agent(
+                storedProviderIdentifier: builtIn?.keys.first,
+                modelIdentifier: model?["modelIdentifier"] as? String)
         }
 
         /// The agent session id stored in `assistantConfiguration`.
@@ -289,6 +285,11 @@ nonisolated extension ChatStore {
 
         var hasNoTurns: Bool {
             (plist["transcriptMessages"] as? [Any])?.isEmpty ?? true
+        }
+
+        mutating func setSessionID(_ sessionID: String) throws {
+            plist["assistantConfiguration"] = try JSONEncoder().encode(
+                AssistantConfiguration(agent: .init(_0: .init(sessionID: sessionID))))
         }
 
         /// Adds a finished turn: the prompt, the turn's cards and its git snapshots.
@@ -387,7 +388,8 @@ nonisolated extension ChatStore {
 
         init(modelIdentifier: String, agent: AgentProviderName) {
             self.modelIdentifier = modelIdentifier
-            self.providerIdentifier = .builtIn([agent.rawValue: Empty()])
+            let identifier = AgentProviders.provider(for: agent)?.storedProviderIdentifier ?? agent.rawValue
+            self.providerIdentifier = .builtIn([identifier: Empty()])
         }
     }
 

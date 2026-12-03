@@ -476,11 +476,11 @@ nonisolated enum TestScenarios {
                             "hi",
                             to: .newConversation(
                                 project: project,
-                                agent: .codex
+                                agent: .antigravity
                             ),
                             answering: permission(allow: false)
                         )
-                        throw CheckFailed(description: "codex did not fail")
+                        throw CheckFailed(description: "antigravity did not fail")
                     } catch XcodeChatError.agentNotImplemented {}
                     do {
                         _ = try await collect(

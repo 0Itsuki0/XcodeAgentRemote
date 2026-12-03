@@ -26,9 +26,16 @@ nonisolated final class ToolUseRecords: Sendable {
     private struct State {
         var byToolUseID: [String: Record] = [:]
         var repeatedEarlierToolUse = false
+        var sessionID: String?
     }
 
     private let state = Mutex(State())
+
+    var sessionID: String? { state.withLock { $0.sessionID } }
+
+    func setSessionID(_ sessionID: String) {
+        state.withLock { $0.sessionID = sessionID }
+    }
 
     var byToolUseID: [String: Record] { state.withLock { $0.byToolUseID } }
 

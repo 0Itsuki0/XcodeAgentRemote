@@ -12,7 +12,7 @@ nonisolated enum XcodeChatError: LocalizedError {
     case projectNotFound(URL)
     case storeNotFound(URL)
     case chatNotFound(id: String)
-    /// Running turns is not implemented for this agent (only Claude is).
+    /// Running turns is not implemented for this agent.
     case agentNotImplemented(AgentProviderName)
     /// The chat's agent is not one of the agents Xcode can run (`Agent`), or the chat doesn't say.
     case unknownAgent(conversationID: String)

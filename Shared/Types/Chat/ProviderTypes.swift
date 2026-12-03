@@ -18,6 +18,21 @@ nonisolated struct AgentModel: Codable, Hashable, Sendable {
     var isAvailable: Bool
     /// It can run in Auto permission mode.
     var supportsAutoMode: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, resolvedModel, isAvailable, supportsAutoMode
+    }
+}
+
+nonisolated extension AgentModel {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        resolvedModel = try container.decodeIfPresent(String.self, forKey: .resolvedModel) ?? id
+        isAvailable = try container.decode(Bool.self, forKey: .isAvailable)
+        supportsAutoMode = try container.decodeIfPresent(Bool.self, forKey: .supportsAutoMode) ?? false
+    }
 }
 
 /// The agents Xcode can run: `xcrun mcpbridge run-agent <agent>`

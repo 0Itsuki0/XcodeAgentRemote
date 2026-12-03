@@ -10,8 +10,10 @@ import Foundation
 /// One agent Xcode can run (Claude, Codex, ...): where its sessions live and how to read them.
 /// Implemented per provider in `Providers/`.
 nonisolated protocol AgentProvider: SendableMetatype {
-    /// The agent: also the key Xcode stores for it under `chatModelDefinitionIdentifier.providerIdentifier.builtIn._0`.
+    /// The executable name accepted by `xcrun mcpbridge run-agent`.
     static var agent: AgentProviderName { get }
+    /// Xcode's stored provider key, which can differ from its executable name.
+    static var storedProviderIdentifier: String { get }
     /// A session's events, from the agent's own session storage.
     static func history(sessionID: String) throws -> [ChatEvent]
     /// The folder the agent ran a session in, if the session records it.
@@ -21,7 +23,7 @@ nonisolated protocol AgentProvider: SendableMetatype {
 
     /// `chatModelDefinitionIdentifier.modelIdentifier` of the agent's chats, e.g. "claude-code".
     static var modelIdentifier: String { get }
-    /// A session id for a new chat.
+    /// A session id for a new chat. A provider that assigns its own id reports it through `TurnRequest.sessionStarted`.
     static func newSessionID() -> String
     /// File that stores the transcript for a session
     static func transcriptFile(sessionID: String) throws(XcodeChatError) -> URL
@@ -68,9 +70,22 @@ nonisolated protocol AgentProvider: SendableMetatype {
     ) -> ChatCard.Card?
 }
 
+nonisolated extension AgentProvider {
+    static var storedProviderIdentifier: String { agent.rawValue }
+}
+
 /// The providers implemented so far.
 nonisolated enum AgentProviders {
-    static let all: [any AgentProvider.Type] = [ClaudeProvider.self]
+    static let all: [any AgentProvider.Type] = [ClaudeProvider.self, CodexProvider.self]
+
+    static func agent(storedProviderIdentifier: String?, modelIdentifier: String?) -> AgentProviderName? {
+        if let provider = all.first(where: {
+            $0.storedProviderIdentifier == storedProviderIdentifier && $0.modelIdentifier == modelIdentifier
+        }) {
+            return provider.agent
+        }
+        return storedProviderIdentifier.flatMap(AgentProviderName.init(rawValue:))
+    }
 
     static func provider(for agent: AgentProviderName) -> (
         any AgentProvider.Type

@@ -20,6 +20,12 @@ nonisolated extension ChatStore {
             }
             var modelIdentifier: String?
             var providerIdentifier: Provider?
+
+            var agent: AgentProviderName? {
+                AgentProviders.agent(
+                    storedProviderIdentifier: providerIdentifier?.builtIn?._0.keys.first,
+                    modelIdentifier: modelIdentifier)
+            }
         }
         var id: String
         var name: String?

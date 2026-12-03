@@ -68,10 +68,7 @@ nonisolated extension ChatStore {
         )
 
         let conversations = manifest.map { entry -> XcodeConversation in
-            let provider = entry.chatModelDefinitionIdentifier?
-                .providerIdentifier?.builtIn?._0.keys.first.flatMap(
-                    AgentProviderName.init(rawValue:)
-                )
+            let provider = entry.chatModelDefinitionIdentifier?.agent
             let sessionID = try? providerSessionID(
                 store: store,
                 conversationID: entry.id

@@ -27,11 +27,11 @@ nonisolated extension XcodeAgentConfiguration {
         return try? JSONDecoder().decode(GatewayModels.self, from: data)
     }
 
-    /// Xcode's id for a provider's agent, the suffix of its `IDEChatGatewayModels` key. Only Claude's is known
-    /// (`claude-code`, also its `modelIdentifier` in `IDEChatUserSelectedDefaultChatModelDefinitionIdentifier`).
+    /// Xcode's id for a provider's agent, the suffix of its `IDEChatGatewayModels` key.
     private static func xcodeAgentID(of provider: AgentProviderName) -> String? {
         switch provider {
         case .claude: "claude-code"
+        case .codex: "codex"
         default: nil
         }
     }

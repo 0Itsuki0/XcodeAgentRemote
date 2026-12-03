@@ -23,4 +23,6 @@ nonisolated struct TurnRequest: Sendable {
     /// The user's answer to a request of an earlier turn that ended before it was answered: the agent is resumed
     /// with the answer and usually makes the same tool use again; that request is answered with it, without asking.
     var repeatedAnswer: RepeatedAnswer? = nil
+    /// Providers that assign their own session id report it before streaming the turn.
+    var sessionStarted: (@Sendable (String) throws -> Void)? = nil
 }
