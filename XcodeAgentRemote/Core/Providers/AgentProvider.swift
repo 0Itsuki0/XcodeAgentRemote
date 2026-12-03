@@ -18,6 +18,8 @@ nonisolated protocol AgentProvider: SendableMetatype {
     static func history(sessionID: String) throws -> [ChatEvent]
     /// The folder the agent ran a session in, if the session records it.
     static func workingDirectory(sessionID: String) -> URL?
+    /// The session's most recently selected model, if recorded and known.
+    static func selectedModel(sessionID: String) -> AgentModel?
 
     // MARK: - Running a turn (XcodeChat/XcodeChat.swift)
 
@@ -72,6 +74,7 @@ nonisolated protocol AgentProvider: SendableMetatype {
 
 nonisolated extension AgentProvider {
     static var storedProviderIdentifier: String { agent.rawValue }
+    static func selectedModel(sessionID: String) -> AgentModel? { nil }
 }
 
 /// The providers implemented so far.

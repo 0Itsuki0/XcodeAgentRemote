@@ -161,6 +161,10 @@ nonisolated extension ChatStore {
             id: conversation.id,
             name: conversation.name,
             provider: conversation.provider.map { AgentProviders.info(for: $0) },
+            selectedModel: conversation.providerSessionID.flatMap { sessionID in
+                conversation.provider.flatMap { AgentProviders.provider(for: $0) }?
+                    .selectedModel(sessionID: sessionID)
+            },
             modelIdentifier: conversation.modelIdentifier,
             providerSessionID: conversation.providerSessionID,
             group: conversation.group,

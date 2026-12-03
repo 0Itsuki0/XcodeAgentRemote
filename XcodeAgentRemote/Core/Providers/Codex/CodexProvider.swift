@@ -39,6 +39,22 @@ nonisolated extension CodexProvider: AgentProvider {
         return nil
     }
 
+    static func selectedModel(sessionID: String) -> AgentModel? {
+        guard let file = try? transcriptFile(sessionID: sessionID),
+              let data = try? Data(contentsOf: file) else { return nil }
+        return selectedModel(in: data, models: AgentProviders.info(for: agent).models)
+    }
+
+    static func selectedModel(in data: Data, models: [AgentModel]) -> AgentModel? {
+        for line in data.split(separator: UInt8(ascii: "\n")).reversed() {
+            guard let entry = try? JSONDecoder().decode(JSONValue.self, from: Data(line)),
+                  entry[codex: "type"] == .string("turn_context"),
+                  let model = entry[codex: "payload"][codex: "model"].codexString else { continue }
+            return models.first { $0.id == model || $0.resolvedModel == model }
+        }
+        return nil
+    }
+
     static func alwaysWaitsForUser(_ toolUse: ChatEvent.ToolUse) -> Bool {
         ["request_user_input", "request_user_input_async"].contains(toolUse.name)
     }

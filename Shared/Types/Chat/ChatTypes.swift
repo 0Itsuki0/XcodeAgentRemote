@@ -90,6 +90,8 @@ nonisolated struct XcodeConversationDetail: Codable, Identifiable, Sendable,
     }
     /// The agent's full provider information, including its models and capabilities; nil if the agent is unknown.
     var provider: AgentProviderInfo?
+    /// The model last selected for this conversation, if the provider records it.
+    var selectedModel: AgentModel? = nil
     /// Xcode's model identifier for the agent, e.g. "claude-code" (the chat's metadata).
     var modelIdentifier: String?
     /// The agent's own session id (`conversation.plist` → `assistantConfiguration`).

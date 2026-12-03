@@ -3,6 +3,25 @@ import Testing
 @testable import XcodeAgentRemote
 
 struct CodexHistoryTests {
+    @Test func selectedModelUsesLatestTurnContext() {
+        let first = AgentModel(id: "first", name: "First", resolvedModel: "resolved-first", isAvailable: true, supportsAutoMode: false)
+        let second = AgentModel(id: "second", name: "Second", resolvedModel: "resolved-second", isAvailable: true, supportsAutoMode: false)
+        let models = [first, second]
+        let rows = #"""
+        {"type":"turn_context","payload":{"model":"resolved-first"}}
+        {"type":"turn_context","payload":{"model":"resolved-second"}}
+        {"type":"response_item","payload":{"model":"resolved-first"}}
+        {"type":
+        """#
+        #expect(CodexProvider.selectedModel(in: Data(rows.utf8), models: models) == second)
+        #expect(CodexProvider.selectedModel(in: Data(#"{"type":"turn_context","payload":{"model":"first"}}"#.utf8), models: models) == first)
+        let unknown = rows + "\n" + #"{"type":"turn_context","payload":{"model":"unknown"}}"#
+        #expect(CodexProvider.selectedModel(in: Data(unknown.utf8), models: models) == nil)
+        #expect(CodexProvider.selectedModel(in: Data(rows.utf8), models: []) == nil)
+        #expect(CodexProvider.selectedModel(in: Data(), models: models) == nil)
+        #expect(ClaudeProvider.selectedModel(sessionID: "unused") == nil)
+    }
+
     /// Relevant rollout rows from the bundled agent probes; injected instructions are deliberately excluded.
     @Test func readsNativeMessagesAndCodeModeTools() throws {
         let rows = #"""
