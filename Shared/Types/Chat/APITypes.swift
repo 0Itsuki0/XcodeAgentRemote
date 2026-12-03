@@ -31,7 +31,7 @@ nonisolated struct WatchRequest: Codable, Sendable {
 
 /// Response to `GET /providers`: `[AgentProviderInfo]`
 /// One agent provider: whether this app supports it, and the models the provider itself offers.
-nonisolated struct AgentProviderInfo: Codable, Sendable {
+nonisolated struct AgentProviderInfo: Codable, Sendable, Hashable, Equatable {
     var name: AgentProviderName
     /// This app can run its chats (it has a provider for it).
     var supported: Bool

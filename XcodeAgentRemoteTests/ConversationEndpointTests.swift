@@ -137,7 +137,7 @@ struct ConversationEndpointTests {
             let conversation = try ChatStore.conversation(id: id)
             #expect(ChatStore.sameID(conversation.id, id))
             #expect(conversation.name == first)
-            #expect(conversation.provider == .claude)
+            #expect(conversation.provider?.name == .claude)
 
             let second = "Reply with only the word ping."
             let next = try await Self.events(

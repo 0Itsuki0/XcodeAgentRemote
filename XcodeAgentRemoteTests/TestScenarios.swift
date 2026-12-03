@@ -1013,7 +1013,7 @@ nonisolated enum TestScenarios {
                         "name \(conversation.name), expected \(name)"
                     )
                     try check(
-                        conversation.provider == .claude
+                        conversation.provider?.name == .claude
                             && conversation.providerSessionID != nil,
                         "no Claude session"
                     )

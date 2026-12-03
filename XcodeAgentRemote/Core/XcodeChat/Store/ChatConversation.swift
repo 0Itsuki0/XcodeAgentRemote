@@ -160,7 +160,7 @@ nonisolated extension ChatStore {
         return XcodeConversationDetail(
             id: conversation.id,
             name: conversation.name,
-            provider: conversation.provider,
+            provider: conversation.provider.map { AgentProviders.info(for: $0) },
             modelIdentifier: conversation.modelIdentifier,
             providerSessionID: conversation.providerSessionID,
             group: conversation.group,

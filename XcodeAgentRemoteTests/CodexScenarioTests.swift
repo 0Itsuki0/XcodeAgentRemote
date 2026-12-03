@@ -48,7 +48,7 @@ struct CodexScenarioTests {
         let chat = try ChatStore.conversation(id: id)
         let sessionID = try #require(chat.providerSessionID)
         #expect(sessionID != id.lowercased())
-        #expect(chat.provider == .codex)
+        #expect(chat.provider?.name == .codex)
         #expect(try CodexProvider.transcriptFile(sessionID: sessionID.uppercased()) == CodexProvider.transcriptFile(sessionID: sessionID))
         #expect(CodexProvider.workingDirectory(sessionID: sessionID)?.standardizedFileURL == Self.project.deletingLastPathComponent().standardizedFileURL)
         let denied = folder.appending(path: "denied")

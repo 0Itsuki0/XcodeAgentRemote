@@ -88,9 +88,8 @@ nonisolated struct XcodeConversationDetail: Codable, Identifiable, Sendable,
     var displayName: String {
         name.trimmed.isEmpty ? "New Conversation" : name.trimmed
     }
-    /// The agent (`chatModelDefinitionIdentifier.providerIdentifier.builtIn._0`); nil if it is not one of the agents
-    /// Xcode can run (`Agent`).
-    var provider: AgentProviderName?
+    /// The agent's full provider information, including its models and capabilities; nil if the agent is unknown.
+    var provider: AgentProviderInfo?
     /// Xcode's model identifier for the agent, e.g. "claude-code" (the chat's metadata).
     var modelIdentifier: String?
     /// The agent's own session id (`conversation.plist` → `assistantConfiguration`).
