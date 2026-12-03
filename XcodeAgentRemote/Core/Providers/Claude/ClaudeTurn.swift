@@ -38,9 +38,9 @@ nonisolated extension ClaudeProvider {
     }
 
     /// The command line, after `xcrun`.
-    private static func launchArguments(sessionID: String, resume: Bool, permissionMode: XcodeAgentConfiguration.PermissionMode)
-        -> [String]
-    {
+    private static func launchArguments(
+        sessionID: String, resume: Bool, permissionMode: XcodeAgentConfiguration.PermissionMode, modelID: String?
+    ) -> [String] {
         var arguments = [
             "mcpbridge", "run-agent", agent.rawValue,
             "-p",
@@ -60,6 +60,7 @@ nonisolated extension ClaudeProvider {
         {
             arguments += ["--plugin-dir", pluginDirectory]
         }
+        if let modelID { arguments += ["--model", modelID] }
         return arguments + (resume ? ["--resume", sessionID] : ["--session-id", sessionID])
     }
 
@@ -93,7 +94,8 @@ nonisolated extension ClaudeProvider {
         let sessionID = request.sessionID
         // The session is in `RunningSessions` for the whole turn (`XcodeChat.runTurn`).
         let agentProcess = try CommandExecutor.runCommandStream(
-            ["xcrun"] + launchArguments(sessionID: sessionID, resume: request.resume, permissionMode: request.permissionMode),
+            ["xcrun"] + launchArguments(
+                sessionID: sessionID, resume: request.resume, permissionMode: request.permissionMode, modelID: request.modelID),
             in: request.workingDirectory
         ) { error in
             exitError.set(error)

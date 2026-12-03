@@ -57,7 +57,7 @@ nonisolated struct CreateConversationRequest: Codable, Sendable {
     var permissionModeOverride: PermissionMode? = nil
     /// Seconds a request to the user (permission, questions, plan) waits for its answer before it is denied; nil: 600.
     var permissionTimeout: TimeInterval? = nil
-    /// Codex only: an `AgentModel.resolvedModel` to use for this prompt; nil keeps the agent's model.
+    /// An `AgentModel.resolvedModel` to use for this prompt; nil keeps the agent's model.
     var modelID: String? = nil
 }
 
@@ -65,7 +65,7 @@ nonisolated struct CreateConversationRequest: Codable, Sendable {
 nonisolated enum MessageRequest: Codable, Sendable {
     /// `project`: the project (`.xcodeproj` / `.xcworkspace`) the chat belongs to, as a file URL.
     /// Seconds a request to the user (permission, questions, plan) waits for its answer before it is denied; nil: 600.
-    /// `modelID`: Codex-only optional `AgentModel.resolvedModel`; nil keeps the agent's model.
+    /// `modelID`: optional `AgentModel.resolvedModel`; nil keeps the agent's model.
     case prompt(
         prompt: String,
         project: URL,
