@@ -233,7 +233,8 @@ nonisolated struct APIServerClient: Sendable {
         name: String? = nil,
         prompt: String,
         permissionModeOverride: PermissionMode? = nil,
-        permissionTimeout: TimeInterval? = nil
+        permissionTimeout: TimeInterval? = nil,
+        modelID: String? = nil
     ) -> AsyncThrowingStream<ChatEvent, Error> {
         events(
             url: baseURL.appending(path: APIServerConstants.conversationsPath),
@@ -244,7 +245,8 @@ nonisolated struct APIServerClient: Sendable {
                 name: name,
                 prompt: prompt,
                 permissionModeOverride: permissionModeOverride,
-                permissionTimeout: permissionTimeout
+                permissionTimeout: permissionTimeout,
+                modelID: modelID
             )
         )
     }
@@ -264,14 +266,16 @@ nonisolated struct APIServerClient: Sendable {
         conversationID: String,
         projectFile: URL,
         permissionModeOverride: PermissionMode? = nil,
-        permissionTimeout: TimeInterval? = nil
+        permissionTimeout: TimeInterval? = nil,
+        modelID: String? = nil
     ) -> AsyncThrowingStream<ChatEvent, Error> {
         events(
             for: .prompt(
                 prompt: prompt,
                 project: projectFile,
                 permissionModeOverride: permissionModeOverride,
-                permissionTimeout: permissionTimeout
+                permissionTimeout: permissionTimeout,
+                modelID: modelID
             ),
             conversationID: conversationID
         )

@@ -215,6 +215,7 @@ private let category = Logger.category(#fileID)
     func sendMessage(
         _ prompt: String,
         permissionModeOverride: PermissionMode,
+        modelID: String? = nil
     ) {
         guard !self.isResponding else { return }
         self.appendHistory(.userMessage(prompt))
@@ -225,7 +226,8 @@ private let category = Logger.category(#fileID)
             conversationID: conversationId,
             projectFile: projectFile,
             permissionModeOverride: permissionModeOverride,
-            permissionTimeout: self.permissionTimeout
+            permissionTimeout: self.permissionTimeout,
+            modelID: modelID
         )
         self.streamEvent(stream)
     }

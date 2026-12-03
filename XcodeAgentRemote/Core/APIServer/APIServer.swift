@@ -319,7 +319,8 @@ actor APIServer {
                         id: body.id
                     ),
                     permissionModeOverride: body.permissionModeOverride,
-                    permissionTimeout: body.permissionTimeout
+                    permissionTimeout: body.permissionTimeout,
+                    modelID: body.modelID
                 )
             )
         }
@@ -355,7 +356,8 @@ actor APIServer {
                 let prompt,
                 let project,
                 let permissionModeOverride,
-                let permissionTimeout
+                let permissionTimeout,
+                let modelID
             ):
                 /// Confirm the conversation Id is indeed authentic: an existing chat, in the given project's store.
                 do throws(XcodeChatError) {
@@ -373,7 +375,8 @@ actor APIServer {
                         prompt,
                         to: .conversation(id: conversationID, project: project),
                         permissionModeOverride: permissionModeOverride,
-                        permissionTimeout: permissionTimeout
+                        permissionTimeout: permissionTimeout,
+                        modelID: modelID
                     )
                 )
             }

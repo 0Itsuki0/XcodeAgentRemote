@@ -28,14 +28,16 @@ nonisolated enum XcodeChat {
         _ prompt: String,
         to target: MessageTarget,
         permissionModeOverride: PermissionMode? = nil,
-        permissionTimeout: TimeInterval? = nil
+        permissionTimeout: TimeInterval? = nil,
+        modelID: String? = nil
     ) -> AsyncThrowingStream<ChatEvent, Error> {
         let turn = RunningTurn.start(
             runTurn(
                 prompt,
                 to: target,
                 permissionModeOverride: permissionModeOverride,
-                permissionTimeout: permissionTimeout ?? 600
+                permissionTimeout: permissionTimeout ?? 600,
+                modelID: modelID
             )
         )
         return turn.untilWaitingForUser()
@@ -126,7 +128,8 @@ nonisolated enum XcodeChat {
         to target: MessageTarget,
         permissionModeOverride: PermissionMode?,
         permissionTimeout: TimeInterval,
-        repeatedAnswer: RepeatedAnswer? = nil
+        repeatedAnswer: RepeatedAnswer? = nil,
+        modelID: String? = nil
     ) -> AsyncThrowingStream<ChatEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
@@ -137,6 +140,7 @@ nonisolated enum XcodeChat {
                         permissionModeOverride: permissionModeOverride,
                         permissionTimeout: permissionTimeout,
                         repeatedAnswer: repeatedAnswer,
+                        modelID: modelID,
                         continuation: continuation
                     )
                     continuation.finish()
@@ -156,6 +160,7 @@ nonisolated enum XcodeChat {
         permissionModeOverride: PermissionMode?,
         permissionTimeout: TimeInterval,
         repeatedAnswer: RepeatedAnswer?,
+        modelID: String?,
         continuation: AsyncThrowingStream<ChatEvent, Error>.Continuation
     ) async throws {
         let (knownProject, store, conversationID) = try resolveTarget(target)
@@ -234,7 +239,8 @@ nonisolated enum XcodeChat {
                 }
                 try chat.setSessionID(assignedID)
                 try chat.save()
-            }
+            },
+            modelID: modelID
         )
         let (events, agentError) = try await runAgent(
             provider: provider,

@@ -152,10 +152,12 @@ nonisolated extension CodexProvider {
                     sessionID = assignedID
                     try request.sessionStarted?(sessionID)
                     processIDs.withLock { $0[sessionID.lowercased()] = process.processIdentifier }
-                    try call("turn", "turn/start", [
+                    var turnParams: [String: JSONValue] = [
                         "threadId": .string(sessionID),
                         "input": .array([.object(["type": .string("text"), "text": .string(request.prompt)])]),
-                    ])
+                    ]
+                    if let modelID = request.modelID { turnParams["model"] = .string(modelID) }
+                    try call("turn", "turn/start", turnParams)
                     continue
                 }
                 if message.id == .string("turn"), let result = message.result,

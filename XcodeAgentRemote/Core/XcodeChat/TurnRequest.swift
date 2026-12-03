@@ -25,4 +25,6 @@ nonisolated struct TurnRequest: Sendable {
     var repeatedAnswer: RepeatedAnswer? = nil
     /// Providers that assign their own session id report it before streaming the turn.
     var sessionStarted: (@Sendable (String) throws -> Void)? = nil
+    /// Codex's optional model override (`AgentModel.resolvedModel`).
+    var modelID: String? = nil
 }

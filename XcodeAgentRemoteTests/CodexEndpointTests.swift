@@ -140,4 +140,44 @@ struct CodexEndpointTests {
         await server.stop()
     }
 
+    @Test(.timeLimit(.minutes(3))) func modelOverrideAppliesToNewAndExistingPrompts() async throws {
+        let models = AgentProviders.info(for: .codex).models.filter(\.isAvailable)
+        try #require(models.count >= 2, "Two advertised Codex models are needed to verify switching models")
+        let firstModel = models[0].resolvedModel
+        let secondModel = models[1].resolvedModel
+        #expect(firstModel != secondModel)
+        let server = APIServer(watchingConversations: { [] }, watchConversation: { _ in }, stopWatchingConversation: { _ in })
+        let port = try await server.start(port: 0)
+        do {
+            let base = URL(string: "http://127.0.0.1:\(port)")!
+            let id = UUID().uuidString
+            let project = ScenarioTests.project
+            _ = try await events(base.appending(path: APIServerConstants.conversationsPath),
+                body: CreateConversationRequest(id: id, project: project, agent: .codex,
+                    prompt: "Reply with only pong."))
+            let sessionID = try #require(try ChatStore.conversation(id: id).providerSessionID)
+            func recordedModels() throws -> [String] {
+                let file = try CodexProvider.transcriptFile(sessionID: sessionID)
+                return try Data(contentsOf: file).split(separator: UInt8(ascii: "\n")).compactMap { line in
+                    guard let entry = try? JSONDecoder().decode(JSONValue.self, from: Data(line)),
+                          entry[codex: "type"] == .string("turn_context") else { return nil }
+                    return entry[codex: "payload"][codex: "model"].codexString
+                }
+            }
+            #expect(try recordedModels().last == firstModel)
+            let url = base.appending(path: APIServerConstants.path(APIServerConstants.messagePath, conversationID: id))
+            _ = try await events(url, body: MessageRequest.prompt(prompt: "Reply with only ping.", project: project, modelID: secondModel))
+            #expect(try recordedModels().last == secondModel)
+            _ = try await events(url, body: MessageRequest.prompt(prompt: "Reply with only pong.", project: project))
+            let actualModels = try recordedModels()
+            #expect(actualModels.count == 3)
+            #expect(actualModels == [firstModel, secondModel, secondModel])
+            #expect(try ChatStore.conversation(id: id).providerSessionID == sessionID)
+        } catch {
+            await server.stop()
+            throw error
+        }
+        await server.stop()
+    }
+
 }
