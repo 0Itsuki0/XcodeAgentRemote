@@ -1,13 +1,13 @@
 //
-//  TestScenarios.swift
+//  ClaudeTestScenarios.swift
 //  XcodeAgentRemote
 //
 //  Created by Itsuki on 2026/11/15.
 //
 //  End-to-end test scenarios, in two parts:
-//  1. on the Mac: calling the Mac app's functions directly (`TestScenarios.runDirect`)
-//  2. through the server with the iOS app's client (`TestScenarios.runThroughServer`): from iOS, or on the Mac
-//     against the Mac app's server (`ScenarioTests`)
+//  1. on the Mac: calling the Mac app's functions directly (`ClaudeTestScenarios.runDirect`)
+//  2. through the server with the iOS app's client (`ClaudeTestScenarios.runThroughServer`): from iOS, or on the Mac
+//     against the Mac app's server (`ClaudeScenarioTests`)
 //  Each runs real agent turns: they create chats named "Test scenario …" in Xcode's chat store of the project.
 //
 
@@ -26,7 +26,7 @@ nonisolated struct ScenarioResult: Sendable, CustomStringConvertible {
 }
 
 /// End-to-end test scenarios against the real agent.
-nonisolated enum TestScenarios {
+nonisolated enum ClaudeTestScenarios {
 
     /// How a scenario answers the requests its turn waits for.
     fileprivate typealias Answering = @Sendable (ChatEvent.UserRequest) -> ChatEvent.UserResponse
@@ -290,7 +290,7 @@ nonisolated enum TestScenarios {
 // MARK: - Part 1: on the Mac, calling the Mac app's functions directly
 
 #if os(macOS)
-    extension TestScenarios {
+    extension ClaudeTestScenarios {
 
         /// Runs the scenarios on the Mac with the app's own functions (`XcodeChat`, `sendMessage`, `answerUserRequest`),
         /// against the chats of `project` (its `.xcodeproj` / `.xcworkspace`).
@@ -882,7 +882,7 @@ nonisolated enum TestScenarios {
 
     // MARK: - Part 2: through the server (the iOS app's client)
 
-    extension TestScenarios {
+    extension ClaudeTestScenarios {
 
         /// Runs the scenarios from iOS through the Mac's server (`APIServerClient`), against the chats of `project`
         /// (the `.xcodeproj` / `.xcworkspace` on the Mac). The tools create their files in `macFolder`, on the Mac.

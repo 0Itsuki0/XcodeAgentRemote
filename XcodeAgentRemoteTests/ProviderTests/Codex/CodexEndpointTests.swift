@@ -30,7 +30,7 @@ struct CodexEndpointTests {
         do {
             let base = URL(string: "http://127.0.0.1:\(port)")!
             let id = UUID().uuidString.lowercased()
-            let project = ScenarioTests.project
+            let project = ScenarioTestCommon.project
             let create = CreateConversationRequest(id: id, project: project, agent: .codex, prompt: "Reply with only pong.")
             let first = try await events(base.appending(path: APIServerConstants.conversationsPath), body: create)
             #expect(first.contains { if case .assistantMessage(let text) = $0 { text.lowercased().contains("pong") } else { false } })
@@ -151,7 +151,7 @@ struct CodexEndpointTests {
         do {
             let base = URL(string: "http://127.0.0.1:\(port)")!
             let id = UUID().uuidString
-            let project = ScenarioTests.project
+            let project = ScenarioTestCommon.project
             _ = try await events(base.appending(path: APIServerConstants.conversationsPath),
                 body: CreateConversationRequest(id: id, project: project, agent: .codex,
                     prompt: "Reply with only pong."))

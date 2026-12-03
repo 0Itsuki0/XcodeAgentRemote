@@ -1,5 +1,5 @@
 //
-//  IDCaseTests.swift
+//  ClaudeIDCaseTests.swift
 //  XcodeAgentRemoteTests
 //
 //  Ids are matched whatever their case: Xcode writes its chat UUIDs uppercase, Claude its session ids lowercase, and an
@@ -12,7 +12,7 @@
     import Testing
     @testable import XcodeAgentRemote
 
-    struct IDCaseTests {
+    struct ClaudeIDCaseTests {
 
         // MARK: Helpers
 
@@ -27,7 +27,7 @@
 
         @Test func itemFoundWhateverItsCaseOnDisk() throws {
             let folder = FileManager.default.temporaryDirectory.appending(
-                path: "IDCaseTests-\(UUID().uuidString)"
+                path: "ClaudeIDCaseTests-\(UUID().uuidString)"
             )
             try FileManager.default.createDirectory(
                 at: folder,

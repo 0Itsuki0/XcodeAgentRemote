@@ -6,7 +6,7 @@ import Testing
 /// Real Codex turns through the same send/answer/history/card path as Claude's scenarios.
 @Suite(.serialized)
 struct CodexScenarioTests {
-    private static let project = ScenarioTests.project
+    private static let project = ScenarioTestCommon.project
 
     private func collect(_ stream: AsyncThrowingStream<ChatEvent, Error>) async throws -> [ChatEvent] {
         var events: [ChatEvent] = []

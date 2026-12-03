@@ -1,10 +1,10 @@
 //
-//  NewChatHistoryTests.swift
+//  ClaudeNewChatHistoryTests.swift
 //  XcodeAgentRemoteTests
 //
 //  A chat whose agent session has no file: a new chat from Xcode's UI with nothing sent yet (empty history, and its
 //  first message starts the session), or one whose session file is gone (an error).
-//  The chats are created in the Demo10 project's store (`ScenarioTests.project`) and removed after each test.
+//  The chats are created in the Demo10 project's store (`ScenarioTestCommon.project`) and removed after each test.
 //
 
 #if os(macOS)
@@ -13,8 +13,8 @@ import Testing
 @testable import XcodeAgentRemote
 
 @Suite(.serialized)
-struct NewChatHistoryTests {
-    private static let store = ChatStore.storeDirectory(forProject: ScenarioTests.project)
+struct ClaudeNewChatHistoryTests {
+    private static let store = ChatStore.storeDirectory(forProject: ScenarioTestCommon.project)
 
     /// A chat like the one Xcode creates for a new chat: a session id, no turns, and no session file.
     /// With `turn`, it has one recorded turn (its session file is then missing, as if deleted).
@@ -87,9 +87,9 @@ struct NewChatHistoryTests {
         defer { Self.remove(chat) }
 
         let prompt = "Reply with only the word pong."
-        let events = try await SendMessageTests.events(
+        let events = try await ClaudeSendMessageTests.events(
             prompt,
-            to: .conversation(id: chat.id, project: ScenarioTests.project),
+            to: .conversation(id: chat.id, project: ScenarioTestCommon.project),
             permissionModeOverride: .auto
         )
         let reply = events.compactMap { if case .assistantMessage(let text) = $0 { text } else { nil } }.joined()

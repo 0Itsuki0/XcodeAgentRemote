@@ -1,30 +1,32 @@
 //
-//  ScenarioTests.swift
+//  ClaudeScenarioTests.swift
 //  XcodeAgentRemoteTests
 //
-///  The end-to-end scenarios (`TestScenarios`), as tests: real agent turns against the chats of `project`.
+///  The end-to-end scenarios (`ClaudeTestScenarios`), as tests: real agent turns against the chats of `project`.
 ///  - directly with the Mac app's functions (`runDirect`);
 ///  - through the Mac app's server (`APIServer`, started on a free port) with the iOS app's client (`runThroughServer`).
 ///  Each turn closes the project in Xcode first (`closeProject`). They take minutes.
 ///
-/// `xcodebuild test -only-testing:XcodeAgentRemoteTests/ScenarioTests`
+/// `xcodebuild test -only-testing:XcodeAgentRemoteTests/ClaudeScenarioTests`
 
 import Foundation
 import Testing
 
 @testable import XcodeAgentRemote
 
-@Suite(.serialized)
-struct ScenarioTests {
-
+enum ScenarioTestCommon {
     /// The project whose chats the scenarios use (and close in Xcode).
     static let project = URL(
         filePath:
             "/Users/itsuki/Desktop/Swift/***General/Demo10/Demo10.xcodeproj"
     )
+}
+
+@Suite(.serialized)
+struct ClaudeScenarioTests {
 
     @Test func direct() async {
-        let results = await TestScenarios.runDirect(project: Self.project)
+        let results = await ClaudeTestScenarios.runDirect(project: ScenarioTestCommon.project)
         #expect(!results.isEmpty)
         for result in results {
             #expect(result.passed, "\(result)")
@@ -39,7 +41,7 @@ struct ScenarioTests {
     //            guard let client = APIServerClient(host: "127.0.0.1", port: port) else {
     //                return
     //            }
-    //            let results = await TestScenarios.runThroughServer(
+    //            let results = await ClaudeTestScenarios.runThroughServer(
     //                client: client,
     //                project: Self.project
     //            )

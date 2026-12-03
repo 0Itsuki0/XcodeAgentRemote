@@ -1,5 +1,5 @@
 //
-//  SessionHistoryTests.swift
+//  ClaudeSessionHistoryTests.swift
 //  XcodeAgentRemoteTests
 //
 //  Reading Claude's session transcripts (`.jsonl`) with ClaudeProvider:
@@ -13,7 +13,7 @@
     import Testing
     @testable import XcodeAgentRemote
 
-    struct SessionHistoryTests {
+    struct ClaudeSessionHistoryTests {
 
         static let configDirectory = FileManager.default
             .homeDirectoryForCurrentUser
@@ -51,7 +51,7 @@
 
         @Test func decodesSessionWrittenByClaude() throws {
             let folder = FileManager.default.temporaryDirectory.appending(
-                path: "SessionHistoryTests-\(UUID().uuidString)"
+                path: "ClaudeSessionHistoryTests-\(UUID().uuidString)"
             )
             try FileManager.default.createDirectory(
                 at: folder,

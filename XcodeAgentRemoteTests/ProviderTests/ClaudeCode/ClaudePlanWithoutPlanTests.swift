@@ -1,5 +1,5 @@
 //
-//  PlanWithoutPlanTests.swift
+//  ClaudePlanWithoutPlanTests.swift
 //  XcodeAgentRemoteTests
 //
 //  An ExitPlanMode whose tool use has no `plan` (the agent wrote the plan file in the same message): its request is
@@ -12,7 +12,7 @@ import Foundation
 import Testing
 @testable import XcodeAgentRemote
 
-struct PlanWithoutPlanTests {
+struct ClaudePlanWithoutPlanTests {
     private let planID = "toolu_plan"
     private let writeID = "toolu_write"
     private let planFile = ClaudeProvider.configDirectory.appending(path: "plans/test-plan.md").path

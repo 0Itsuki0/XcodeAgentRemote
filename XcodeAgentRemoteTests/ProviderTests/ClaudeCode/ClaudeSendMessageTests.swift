@@ -1,5 +1,5 @@
 //
-//  SendMessageTests.swift
+//  ClaudeSendMessageTests.swift
 //  XcodeAgentRemoteTests
 //
 //  Runs sendMessage against the real agent.
@@ -12,10 +12,10 @@ import Testing
 @testable import XcodeAgentRemote
 
 @Suite(.serialized)
-struct SendMessageTests {
+struct ClaudeSendMessageTests {
 
-    /// The Demo10 project (the one `ScenarioTests` uses).
-    static let project = ScenarioTests.project
+    /// The Demo10 project (the one `ClaudeScenarioTests` uses).
+    static let project = ScenarioTestCommon.project
     /// A chat of the Demo10 project (`DebugConstants.conversationId`).
     static let conversationID = "1170A351-FBFE-4317-8FA7-4F65AC6F3B64"
 

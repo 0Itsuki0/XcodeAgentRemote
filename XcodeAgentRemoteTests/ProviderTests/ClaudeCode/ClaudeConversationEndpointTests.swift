@@ -1,10 +1,10 @@
 //
-//  ConversationEndpointTests.swift
+//  ClaudeConversationEndpointTests.swift
 //  XcodeAgentRemoteTests
 //
 //  `POST /conversations` (a new chat with the client's id, and its first prompt) and
 //  `POST /conversations/:conversationID/messages`, through the server.
-//  The new chat is created in the Demo10 project (`ScenarioTests.project`).
+//  The new chat is created in the Demo10 project (`ScenarioTestCommon.project`).
 //
 
 #if os(macOS)
@@ -13,7 +13,7 @@ import Testing
 @testable import XcodeAgentRemote
 
 @Suite(.serialized)
-struct ConversationEndpointTests {
+struct ClaudeConversationEndpointTests {
     private static func withServer(_ body: (URL) async throws -> Void) async throws {
         let server = APIServer(
             watchingConversations: { [] },
@@ -46,7 +46,7 @@ struct ConversationEndpointTests {
         base.appending(path: APIServerConstants.path(APIServerConstants.messagePath, conversationID: conversationID))
     }
 
-    private static func create(id: String, project: URL = ScenarioTests.project, prompt: String = "hi")
+    private static func create(id: String, project: URL = ScenarioTestCommon.project, prompt: String = "hi")
         -> CreateConversationRequest
     {
         CreateConversationRequest(
@@ -100,7 +100,7 @@ struct ConversationEndpointTests {
     @Test func createWithExistingIDIs409() async throws {
         try await Self.withServer { base in
             let request = try Self.post(
-                Self.conversationsURL(base), Self.create(id: SendMessageTests.conversationID.lowercased()))
+                Self.conversationsURL(base), Self.create(id: ClaudeSendMessageTests.conversationID.lowercased()))
             #expect(try await Self.status(request) == 409)
         }
     }
@@ -109,7 +109,7 @@ struct ConversationEndpointTests {
         try await Self.withServer { base in
             let request = try Self.post(
                 Self.messagesURL(base, conversationID: "00000000-0000-0000-0000-000000000000"),
-                MessageRequest.prompt(prompt: "hi", project: ScenarioTests.project))
+                MessageRequest.prompt(prompt: "hi", project: ScenarioTestCommon.project))
             #expect(try await Self.status(request) == 404)
         }
     }
@@ -118,7 +118,7 @@ struct ConversationEndpointTests {
     @Test func messageWithOtherProjectIs404() async throws {
         try await Self.withServer { base in
             let request = try Self.post(
-                Self.messagesURL(base, conversationID: SendMessageTests.conversationID),
+                Self.messagesURL(base, conversationID: ClaudeSendMessageTests.conversationID),
                 MessageRequest.prompt(prompt: "hi", project: URL(filePath: "/nonexistent/App.xcodeproj")))
             #expect(try await Self.status(request) == 404)
         }
@@ -143,7 +143,7 @@ struct ConversationEndpointTests {
             let next = try await Self.events(
                 try Self.post(
                     Self.messagesURL(base, conversationID: id),
-                    MessageRequest.prompt(prompt: second, project: ScenarioTests.project, permissionModeOverride: .auto)))
+                    MessageRequest.prompt(prompt: second, project: ScenarioTestCommon.project, permissionModeOverride: .auto)))
             #expect(Self.reply(next).lowercased().contains("ping"))
             #expect(try ChatStore.conversation(id: id).history.contains(.userMessage(second)))
         }
@@ -152,16 +152,52 @@ struct ConversationEndpointTests {
     /// A new chat from Xcode's UI with nothing sent yet (no session file): its first message through
     /// `/conversations/<id>/messages` starts its session.
     @Test func firstMessageToNewChat() async throws {
-        let chat = try NewChatHistoryTests.makeChat()
-        defer { NewChatHistoryTests.remove(chat) }
+        let chat = try ClaudeNewChatHistoryTests.makeChat()
+        defer { ClaudeNewChatHistoryTests.remove(chat) }
         try await Self.withServer { base in
             let prompt = "Reply with only the word pong."
             let events = try await Self.events(
                 try Self.post(
                     Self.messagesURL(base, conversationID: chat.id),
-                    MessageRequest.prompt(prompt: prompt, project: ScenarioTests.project, permissionModeOverride: .auto)))
+                    MessageRequest.prompt(prompt: prompt, project: ScenarioTestCommon.project, permissionModeOverride: .auto)))
             #expect(Self.reply(events).lowercased().contains("pong"))
             #expect(try ChatStore.conversation(id: chat.id).history.contains(.userMessage(prompt)))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(3))) func modelOverrideAppliesToNewAndExistingPrompts() async throws {
+        let models = AgentProviders.info(for: .claude).models.filter(\.isAvailable)
+        try #require(models.count >= 2, "Two advertised Claude models are needed to verify switching models")
+        let firstModel = models[0].resolvedModel
+        // The last one (not models[1], Fable, which needs usage credits).
+        let secondModel = try #require(models.last).resolvedModel
+        #expect(firstModel != secondModel)
+        try await Self.withServer { base in
+            let id = UUID().uuidString
+            _ = try await Self.events(
+                try Self.post(Self.conversationsURL(base), Self.create(id: id, prompt: "Reply with only pong.")))
+            let sessionID = try #require(try ChatStore.conversation(id: id).providerSessionID)
+            /// The model of each assistant entry in the session's transcript.
+            func recordedModels() throws -> [String] {
+                let file = try ClaudeProvider.transcriptFile(sessionID: sessionID)
+                return try Data(contentsOf: file).split(separator: UInt8(ascii: "\n")).compactMap { line in
+                    guard let entry = try? JSONDecoder().decode(JSONValue.self, from: Data(line)),
+                          case .object(let object) = entry, object["type"] == .string("assistant"),
+                          case .object(let message) = object["message"],
+                          case .string(let model) = message["model"] else { return nil }
+                    return model
+                }
+            }
+            #expect(try recordedModels().last == firstModel)
+            let url = Self.messagesURL(base, conversationID: id)
+            _ = try await Self.events(try Self.post(url, MessageRequest.prompt(
+                prompt: "Reply with only ping.", project: ScenarioTestCommon.project, permissionModeOverride: .auto,
+                modelID: secondModel)))
+            #expect(try recordedModels().last == secondModel)
+            _ = try await Self.events(try Self.post(url, MessageRequest.prompt(
+                prompt: "Reply with only pong.", project: ScenarioTestCommon.project, permissionModeOverride: .auto)))
+            #expect(try recordedModels().last == secondModel)
+            #expect(try ChatStore.conversation(id: id).providerSessionID == sessionID)
         }
     }
 }

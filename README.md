@@ -832,7 +832,7 @@ in `CodexHistoryTests`, `CodexScenarioTests`, and `CodexEndpointTests`.
 7. **Resume and repeat**: `isSameCall(_:_:)`, `removeToolUse(_:sessionID:)`, `removeStoppedResult(of:sessionID:)`, `replaceResumeInterruption(with:prompt:sessionID:)`, for a request answered after its agent stopped
 8. **Cards** (`card(for:result:record:)`): what Xcode shows for each tool. copy Xcode's own cards field for field from turns Xcode wrote with that agent
 9. **Register it**: add it to `AgentProviders.all`, and its Xcode model cache id to `XcodeAgentConfiguration.XcodeAgentID(of:)` (`IDEChatGatewayModels.<id>` in `com.apple.dt.Xcode`) so `GET /providers` lists its models
-10. **Test against the real agent**: `SessionHistoryTests` with real session files, `SendMessageTests`, `ScenarioTests` (all of them, again after every change: a build passing proves nothing about the chat store paths or the agent's output)
+10. **Test against the real agent**: `ClaudeSessionHistoryTests` with real session files, `ClaudeSendMessageTests`, `ClaudeScenarioTests` (all of them, again after every change: a build passing proves nothing about the chat store paths or the agent's output)
 
 #### What to confirm (and what went wrong for Claude)
 
