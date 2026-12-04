@@ -9,15 +9,19 @@
 
     import Foundation
     nonisolated enum DebugConstants {
-        
-        static let ngrokURL = "https://madison-vernal-unanecdotally.ngrok-free.dev"
-        
-        static let conversationId: String =
-            "1170A351-FBFE-4317-8FA7-4F65AC6F3B64"
+
+        static let ngrokURL =
+            "https://madison-vernal-unanecdotally.ngrok-free.dev"
+
+        static let claudeConversationId: String =
+            "1452C5B6-BBDC-4287-8175-C6F695CFB0FE"
+        static let codexConversationId: String =
+            "0A105042-622E-45C5-A779-2A2C5048AD5A"
         static let chatStore: String = "Demo10-edhhiszqgddxcwajapbakukmrdhy"
         /// The project file of `chatStore`.
         static let projectFile = URL(
-            filePath: "/Users/itsuki/Desktop/Swift/***General/Demo10/Demo10.xcodeproj"
+            filePath:
+                "/Users/itsuki/Desktop/Swift/***General/Demo10/Demo10.xcodeproj"
         )
 
         static let chatEventJsonURL: URL? = Bundle.main.url(
@@ -27,7 +31,7 @@
 
         static let conversations: [XcodeConversation] = [
             .init(
-                id: conversationId,
+                id: claudeConversationId,
                 name: "Debug1",
                 isArchived: false,
                 isUnread: false,

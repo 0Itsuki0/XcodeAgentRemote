@@ -14,6 +14,7 @@ struct EntryView: View {
     var focused: FocusState<Bool>.Binding
     @State private var selectedPermissionMode: PermissionMode = .auto
     @State private var text: String = ""
+    @State private var selectedModel: AgentModel?
 
     private let standardSpacing: CGFloat = UIConstants.standardSpacing
 
@@ -84,7 +85,9 @@ struct EntryView: View {
                         focused: focused,
                         text: $text,
                         selectedPermissionMode: $selectedPermissionMode,
-                        sendPrompt: sendPrompt
+                        selectedModel: $selectedModel,
+                        providerInfo: chatViewModel.providerInfo,
+                        sendPrompt: sendPrompt,
                     )
                 }
             }
@@ -102,6 +105,9 @@ struct EntryView: View {
                 self.focused.wrappedValue = false
             }
         )
+        .onChange(of: chatViewModel.selectedModel) {
+            self.selectedModel = chatViewModel.selectedModel
+        }
     }
 
     private func sendPrompt() {
@@ -111,7 +117,8 @@ struct EntryView: View {
         processServerRequest {
             chatViewModel.sendMessage(
                 prompt,
-                permissionModeOverride: self.selectedPermissionMode
+                permissionModeOverride: self.selectedPermissionMode,
+                modelID: self.selectedModel?.resolvedModel
             )
             self.text = ""
         }
@@ -176,12 +183,17 @@ struct EntryView: View {
     }
 }
 
-private struct TextEntryView: View {
+struct TextEntryView: View {
     var focused: FocusState<Bool>.Binding
 
     @Binding var text: String
     @Binding var selectedPermissionMode: PermissionMode
+    @Binding var selectedModel: AgentModel?
+
+    let providerInfo: AgentProviderInfo?
     let sendPrompt: () -> Void
+
+    @State private var customModel: AgentModel?
 
     private let standardSpacing: CGFloat = UIConstants.standardSpacing
 
@@ -199,35 +211,170 @@ private struct TextEntryView: View {
 
             Divider()
             HStack {
-                Picker(
-                    selection: $selectedPermissionMode,
-                    content: {
-                        Section("Mode") {
-                            ForEach(PermissionMode.allCases) { mode in
-                                Text(mode.displayString)
-                                    .tag(mode)
-                            }
-                        }
-                    },
-                    label: {},
-                    currentValueLabel: {
-                        Text("\(selectedPermissionMode.displayString) Mode")
-                    }
+                ModelPicker(
+                    selectedModel: $selectedModel,
+                    providerInfo: providerInfo
                 )
+                .fixedSize()
 
-                .buttonStyle(.glass)
+                Spacer()
+
+                if selectedModel?.supportsAutoMode == true {
+                    self.permissionModePicker
+                        .fixedSize()
+                }
 
                 Button("", systemImage: "arrow.up", action: sendPrompt)
                     .buttonBorderShape(.circle)
                     .buttonStyle(.glassProminent)
                     .disabled(text.trimmed.isEmpty)
+                    .fixedSize()
 
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.all, standardSpacing / 2)
-
     }
+
+    @ContentBuilder
+    private var permissionModePicker: some View {
+        Picker(
+            selection: $selectedPermissionMode,
+            content: {
+                Section("Mode") {
+                    ForEach(PermissionMode.allCases) { mode in
+                        Text(mode.displayString)
+                            .tag(mode)
+                    }
+                }
+            },
+            label: {},
+            currentValueLabel: {
+                Text("\(selectedPermissionMode.displayString) Mode")
+            }
+        )
+        .buttonStyle(.glass)
+    }
+}
+
+/// The default model will have an id `default` even when the resolved model id is one of the models in `AgentProviderInfo.models`
+/// Therefore, we don't need to worry about selecting the one model ended up showing two checkmarks over two options
+/// Same default AgentModel:
+/// `id: "default", name: "Opus 5.5", resolvedModel: "claude-opus-5-5", isAvailable: true, supportsAutoMode: true`
+/// When the same model (same resolved model id) shows up in the `AgentProviderInfo.models` array:
+/// `id: "opus", name: "Opus 5.5", resolvedModel: "claude-opus-5-5", isAvailable: true, supportsAutoMode: true`
+private struct ModelPicker: View {
+    @Binding var selectedModel: AgentModel?
+    let providerInfo: AgentProviderInfo?
+
+    private static let customModelIdPrefix = "itsuki.enjoy.XcodeAgentRemote."
+
+    /// `AgentModel.id`: always start with `customModelIdPrefix` to make sure that
+    /// even the  model id user entered is already within the `AgentProviderInfo.models`,
+    /// it is still not equal to any other models provided by the system
+    @State private var customModel: AgentModel?
+
+    @State private var showTextEntry: Bool = false
+
+    @State private var customModelId: String = ""
+
+    private var shouldShowPicker: Bool {
+        guard let providerInfo else { return false }
+        if !providerInfo.models.isEmpty { return true }
+        if providerInfo.defaultModel != nil
+            && providerInfo.supportsCustomModelIdentifier
+        {
+            return true
+        }
+        return false
+    }
+
+    var body: some View {
+        if let providerInfo, providerInfo.supported,
+            shouldShowPicker, let currentModel = selectedModel
+        {
+            self.agentModelPicker(
+                provider: providerInfo,
+                currentModel: currentModel
+            )
+        }
+    }
+
+    @ContentBuilder
+    private func agentModelPicker(
+        provider: AgentProviderInfo,
+        currentModel: AgentModel
+    ) -> some View {
+        Menu(currentModel.name) {
+            Section("Model") {
+                if let defaultModel = provider.defaultModel {
+                    toggleButton(
+                        defaultModel,
+                        nameOverride: "Default(\(defaultModel.name))"
+                    )
+                    Divider()
+                }
+
+                ForEach(provider.models, id: \.resolvedModel) { model in
+                    toggleButton(model)
+                }
+
+                if provider.supportsCustomModelIdentifier {
+                    if !provider.models.isEmpty {
+                        Divider()
+                    }
+
+                    if let customModel, selectedModel == customModel {
+                        toggleButton(customModel)
+                    }
+
+                    Button("Other...") { showTextEntry = true }
+                }
+            }
+        }
+        .menuOrder(.fixed)
+        .buttonStyle(.glass)
+        .alert("Custom Model Identifier", isPresented: $showTextEntry) {
+            TextField("", text: $customModelId)
+            HStack {
+                Button("Cancel", role: .cancel) { showTextEntry = false }
+                Button("OK", role: .confirm) {
+                    showTextEntry = false
+                    let entered = customModelId.trimmed
+                    let customModel = AgentModel(
+                        id: "\(Self.customModelIdPrefix)\(entered)",
+                        name: entered,
+                        resolvedModel: entered,
+                        isAvailable: true,
+                        supportsAutoMode: self.providerInfo?.models.first?
+                            .supportsAutoMode ?? false
+                    )
+                    self.customModel = customModel
+                    self.selectedModel = customModel
+                }
+                .disabled(customModelId.trimmed.isEmpty)
+            }
+
+        } message: {
+            Text(
+                "Enter a model identifier to pass to \(providerInfo?.name, default: "agent provider")."
+            )
+        }
+    }
+
+    @ContentBuilder
+    private func toggleButton(_ model: AgentModel, nameOverride: String? = nil)
+        -> some View
+    {
+        Toggle(
+            nameOverride ?? model.name,
+            isOn: Binding(
+                get: { selectedModel == model },
+                set: { if $0 { selectedModel = model } }
+            )
+        )
+    }
+
 }
 
 /// Plan and tool input will already be shown within the chat history card.

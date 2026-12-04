@@ -31,6 +31,21 @@ private let category = Logger.category(#fileID)
 
     private(set) var pendingUserRequest: [ChatEvent.UserRequest] = []
 
+    var providerInfo: AgentProviderInfo? {
+        return conversationDetail?.provider
+    }
+
+    var selectedModel: AgentModel? {
+        return conversationDetail?.selectedModel ?? providerInfo?.defaultModel
+            ?? providerInfo?.models.first
+    }
+
+    private var conversationDetail: XcodeConversationDetail? = nil {
+        didSet {
+            self.updateConversationParameters()
+        }
+    }
+
     /// whether the mac app is watching the chat for updates
     private(set) var isWatching: Bool
 
@@ -59,12 +74,6 @@ private let category = Logger.category(#fileID)
         didSet {
             guard let turnError else { return }
             logger.error(category: category, error: turnError)
-        }
-    }
-
-    private var conversationDetail: XcodeConversationDetail? = nil {
-        didSet {
-            self.updateConversationParameters()
         }
     }
 
@@ -100,9 +109,9 @@ private let category = Logger.category(#fileID)
         init(debugEventJson: URL?) {
             /// when using debugEventJson, API will not be called
             self.apiClient = APIServerClient(baseURL: URL.temporaryDirectory)
-            self.conversationId = DebugConstants.conversationId
+            self.conversationId = DebugConstants.claudeConversationId
             self.conversationDetail = .init(
-                id: DebugConstants.conversationId,
+                id: DebugConstants.claudeConversationId,
                 name: "DebugConversation",
                 isArchived: false,
                 isUnread: false,

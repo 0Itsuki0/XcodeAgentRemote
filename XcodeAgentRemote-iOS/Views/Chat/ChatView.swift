@@ -42,7 +42,7 @@ where
             ChatView(
                 chatViewModel: ChatViewModel(
                     apiClient: apiClient,
-                    conversationId: DebugConstants.conversationId,
+                    conversationId: DebugConstants.claudeConversationId,
                     conversationName: "Debug Conversation",
                     projectName: "Debug Project",
                     projectId: DebugConstants.chatStore,

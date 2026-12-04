@@ -8,8 +8,9 @@
 import Foundation
 
 /// One model of a provider, as its agent reports it.
-nonisolated struct AgentModel: Codable, Hashable, Sendable {
+nonisolated struct AgentModel: Codable, Hashable, Sendable, Equatable {
     /// The id the agent is given, e.g. "opus", "default".
+    /// This value is not guaranteed to be unique
     var id: String
     /// Its display name, e.g. "Opus 5.5".
     var name: String
@@ -29,9 +30,13 @@ nonisolated extension AgentModel {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
-        resolvedModel = try container.decodeIfPresent(String.self, forKey: .resolvedModel) ?? id
+        resolvedModel =
+            try container.decodeIfPresent(String.self, forKey: .resolvedModel)
+            ?? id
         isAvailable = try container.decode(Bool.self, forKey: .isAvailable)
-        supportsAutoMode = try container.decodeIfPresent(Bool.self, forKey: .supportsAutoMode) ?? false
+        supportsAutoMode =
+            try container.decodeIfPresent(Bool.self, forKey: .supportsAutoMode)
+            ?? false
     }
 }
 
