@@ -291,7 +291,7 @@ private let category = Logger.category(#fileID)
             stream = apiClient.startConversation(
                 id: self.conversationId,
                 projectFile: projectFile,
-                agent: self.providerInfo?.name ?? .claude,
+                agent: self.providerInfo?.id ?? "claude-code",
                 name: conversationName,
                 prompt: prompt,
                 permissionModeOverride: permissionModeOverride,

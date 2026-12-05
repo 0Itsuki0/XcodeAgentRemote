@@ -50,7 +50,7 @@ struct ClaudeConversationEndpointTests {
         -> CreateConversationRequest
     {
         CreateConversationRequest(
-            id: id, project: project, agent: .claude, prompt: prompt, permissionModeOverride: .auto)
+            id: id, project: project, agent: ClaudeProvider.id, prompt: prompt, permissionModeOverride: .auto)
     }
 
     private static func status(_ request: URLRequest) async throws -> Int? {
@@ -113,7 +113,7 @@ struct ClaudeConversationEndpointTests {
             let conversation = try ChatStore.conversation(id: id)
             #expect(ChatStore.sameID(conversation.id, id))
             #expect(conversation.name == first)
-            #expect(conversation.provider?.name == .claude)
+            #expect(conversation.provider?.id == ClaudeProvider.id)
 
             let second = "Reply with only the word ping."
             let next = try await Self.events(
@@ -142,7 +142,7 @@ struct ClaudeConversationEndpointTests {
     }
 
     @Test(.timeLimit(.minutes(3))) func modelOverrideAppliesToNewAndExistingPrompts() async throws {
-        let models = AgentProviders.info(for: .claude).models.filter(\.isAvailable)
+        let models = AgentProviders.info(for: ClaudeProvider.id).models.filter(\.isAvailable)
         try #require(models.count >= 2, "Two advertised Claude models are needed to verify switching models")
         let firstModel = models[0].resolvedModel
         // The last one (not models[1], Fable, which needs usage credits).

@@ -17,22 +17,54 @@ nonisolated extension XcodeAgentConfiguration {
         var supportsCustomModelIdentifier: Bool?
     }
 
-    /// The models Xcode has cached for a provider; nil if it has none (or its id in Xcode is unknown).
-    static func gatewayModels(of provider: AgentProviderName) -> GatewayModels? {
-        guard let agentID = xcodeAgentID(of: provider) else { return nil }
-        let domain = "com.apple.dt.Xcode" as CFString
-        CFPreferencesAppSynchronize(domain)  // re-read: Xcode may have refreshed it since
-        guard let data = CFPreferencesCopyAppValue("IDEChatGatewayModels.\(agentID)" as CFString, domain) as? Data
+    private static let domain = "com.apple.dt.Xcode"
+    private static let gatewayModelsKeyPrefix = "IDEChatGatewayModels."
+
+    /// The built-in agents Xcode has models cached for: the `<id>` of every `IDEChatGatewayModels.<id>` key.
+    static func gatewayModelAgentIDs() -> [String] {
+        CFPreferencesAppSynchronize(domain as CFString)  // re-read: Xcode may have refreshed it since
+        let keys =
+            CFPreferencesCopyKeyList(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String] ?? []
+        return keys.filter { $0.hasPrefix(gatewayModelsKeyPrefix) }
+            .map { String($0.dropFirst(gatewayModelsKeyPrefix.count)) }
+            .sorted()
+    }
+
+    /// The models Xcode has cached for a built-in agent (`AgentProviderInfo.id`); nil if it has none.
+    static func gatewayModels(of agentID: String) -> GatewayModels? {
+        CFPreferencesAppSynchronize(domain as CFString)  // re-read: Xcode may have refreshed it since
+        guard
+            let data = CFPreferencesCopyAppValue("\(gatewayModelsKeyPrefix)\(agentID)" as CFString, domain as CFString) as? Data
         else { return nil }
         return try? JSONDecoder().decode(GatewayModels.self, from: data)
     }
 
-    /// Xcode's id for a provider's agent, the suffix of its `IDEChatGatewayModels` key.
-    private static func xcodeAgentID(of provider: AgentProviderName) -> String? {
-        switch provider {
-        case .claude: "claude-code"
-        case .codex: "codex"
-        default: nil
-        }
+    /// A custom ACP agent added in Xcode: `~/Library/Developer/Xcode/CodingAssistant/ACP/<id>.plist`.
+    struct ACPAgent: Decodable, Sendable {
+        /// The plist's file name (a UUID); not in the plist.
+        var id: String = ""
+        var name: String
+        /// The agent's executable.
+        var agent: String
+
+        private enum CodingKeys: String, CodingKey { case name, agent }
+    }
+
+    static let acpDirectory = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Library/Developer/Xcode/CodingAssistant/ACP", directoryHint: .isDirectory)
+
+    /// The custom ACP agents added in Xcode, by name.
+    static func acpAgents() -> [ACPAgent] {
+        let files =
+            (try? FileManager.default.contentsOfDirectory(at: acpDirectory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "plist" }
+            .compactMap { file -> ACPAgent? in
+                guard let data = try? Data(contentsOf: file),
+                    var agent = try? PropertyListDecoder().decode(ACPAgent.self, from: data)
+                else { return nil }
+                agent.id = file.deletingPathExtension().lastPathComponent
+                return agent
+            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }

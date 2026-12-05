@@ -24,7 +24,7 @@ struct ClaudeNewChatHistoryTests {
         var chat = try ChatStore.Chat.create(
             store: store,
             id: id,
-            modelDefinition: .init(modelIdentifier: ClaudeProvider.modelIdentifier, agent: .claude),
+            modelDefinition: .init(modelIdentifier: ClaudeProvider.modelIdentifier, storedProviderIdentifier: ClaudeProvider.storedProviderIdentifier),
             sessionID: sessionID,
             name: ""
         )

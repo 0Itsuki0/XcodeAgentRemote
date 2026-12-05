@@ -39,24 +39,3 @@ nonisolated extension AgentModel {
             ?? false
     }
 }
-
-/// The agents Xcode can run: `xcrun mcpbridge run-agent <agent>`
-/// ("Supported agents: antigravity, claude, claude-ext, codex, copilot, mock-agent").
-/// claude-ext and mock-agent are left out as they are not supported from Xcode UI
-nonisolated enum AgentProviderName: String, Codable, CaseIterable, Sendable,
-    Hashable, Equatable
-{
-    case antigravity
-    case claude
-    case codex
-    case copilot
-    
-    var xcodeDisplayName: String {
-        switch self {
-        case .claude:
-            "Claude Agent"
-        default:
-            self.rawValue.capitalized
-        }
-    }
-}

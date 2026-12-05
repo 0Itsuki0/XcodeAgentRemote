@@ -82,7 +82,7 @@
             sessionID: String
         )? {
             for project in ChatStore.listProjects() {
-                for chat in project.conversations where chat.provider == .claude
+                for chat in project.conversations where chat.provider == ClaudeProvider.id
                 {
                     if let sessionID = chat.providerSessionID,
                         (try? ClaudeProvider.transcriptFile(

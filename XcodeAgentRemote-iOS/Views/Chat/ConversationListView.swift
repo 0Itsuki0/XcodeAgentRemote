@@ -6,8 +6,8 @@
 //
 
 import SwiftUI
- 
-struct NewConversationParameter: Hashable {
+
+private struct NewConversationParameter: Hashable {
     let name: String
     let provider: AgentProviderInfo
 }
@@ -18,20 +18,18 @@ struct ConversationListView: View {
     let projectName: String
     let projectId: String
     let projectFile: URL
+    let projectStore: URL
     let apiClient: APIServerClient
 
     let refresh: () async -> Void
-    let error: NetworkError?
+    let fetchError: NetworkError?
     let fetching: Bool
 
     @State private var newConversation: NewConversationParameter?
-    @State private var newConversationProvider: AgentProviderInfo?
-    @State private var showProviderMenu: Bool = false
-
-    /// `nil`: fetching
-    @State private var fetchProviderResult: Result<[AgentProviderInfo], Error>?
 
     @State private var searchQuery: String = ""
+    
+    @State private var deleteError: Error?
 
     private var allConversation: [XcodeConversation] {
         conversations.filter { !$0.isArchived }
@@ -47,7 +45,7 @@ struct ConversationListView: View {
 
     var body: some View {
         Group {
-            if let error = error {
+            if let error = fetchError {
                 self.errorView(error)
             } else {
                 self.conversationList
@@ -116,51 +114,23 @@ struct ConversationListView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-//                Button("New") {
-//                    // TODO: - replace with Menu showing provider choices
-//                    // menu content if error: error message + retry; loading: loader
-//                    self.newConversation = .init(
-//                        name: "test",
-//                        provider: .init(
-//                            name: .claude,
-//                            supported: true,
-//                            models: [],
-//                            supportsCustomModelIdentifier: true
-//                        )
-//                    )
-//                }
-                
-                /// Using custom popover here because
-                /// Menu don't support ProgressView (won't show up)
-                /// nor text with custom color (once selectionDisabled is applied, colors are ignored. If using button, there will be a hover effect and button style override doesn't apply for menu buttons)
-                Button("Options") {
-                    showProviderMenu.toggle()
-                }
-                .popover(isPresented: $showProviderMenu, arrowEdge: .top) {
-                    VStack(alignment: .leading, spacing: 12) {
-//                        Button("Available Action") {
-//                            showProviderMenu = false
-//                        }
-//                        .foregroundStyle(.primary)
-                        ProgressView()
-                        Divider()
-                        Text("error...")
-                            .tint(.red)
-                            .foregroundStyle(.red, .red, .red)
-                        
-                    }
-                    .padding()
-                    .frame(minWidth: 180, alignment: .leading)
-                    .presentationCompactAdaptation(.popover) // Prevents sheet presentation on iPhone
-                }
+                NewConversationButton(
+                    apiClient: apiClient,
+                    newConversation: $newConversation
+                )
             }
         }
-        // TODO: - show conversation name entry, binding on selected provider
-//        .alert(<#T##titleKey: LocalizedStringKey##LocalizedStringKey#>, item: <#T##Binding<T?>#>, actions: <#T##(T) -> View#>, message: <#T##(T) -> View#>)
         .navigationDestination(item: $newConversation) { conversation in
-            // TODO: - hook in chatview
+            ChatView(
+                apiClient: apiClient,
+                provider: conversation.provider,
+                conversationName: conversation.name,
+                projectName: projectName,
+                projectId: projectId,
+                projectFile: projectFile,
+                projectStore: projectStore
+            )
         }
-        // TODO: - fetch providers on appear
     }
 
     private func handleTappedConversation(shouldTryRefetch: Bool) {
@@ -190,7 +160,7 @@ struct ConversationListView: View {
             if fetching {
                 ProgressView()
                     .controlSize(.extraLarge)
-            } else if error == nil {
+            } else if fetchError == nil {
                 ContentUnavailableView(
                     label: {
                         Label(
@@ -223,5 +193,205 @@ struct ConversationListView: View {
             retry: refreshSync,
             retryDisabled: fetching
         )
+    }
+}
+
+struct NewConversationButton: View {
+    let apiClient: APIServerClient
+
+    @Binding fileprivate var newConversation: NewConversationParameter?
+
+    @State private var newConversationProvider: AgentProviderInfo?
+    @State private var showProviderMenu: Bool = false
+    @State private var newConversationName: String = "New Conversation"
+
+    /// `nil`: fetching
+    @State private var fetchProviderResult: Result<[AgentProviderInfo], Error>?
+    @State private var fetchID: Int = 0
+
+    @GestureState private var pressingIndex: Int?
+
+    private let optionHeight: CGFloat = 40
+
+    var body: some View {
+        /// Force the view to refresh  / body to re-runs
+        /// Reason:
+        /// The popover closure keeps the copy of the view from the last time body ran
+        /// and will not automatically update when fetchProviderResult.
+        ///
+        /// Why is it a problem:
+        /// If the popover is opened after the fetching complete, it will show the spinner forever.
+        ///
+        /// Why the popover will update fine if we open it before the fetching complete (best guess):
+        /// 1. opening the popover runs the closure,
+        /// 2. the closure reads fetchProviderResult.
+        /// 3. SwiftUI records that read as a dependency of NewConversationButton.
+        /// 4. When the fetch later sets the value, SwiftUI sees that something reads it and re-runs NewConversationButton.body.
+        /// -> That creates a new popover closure with the new value, and the open popover is updated from it.
+        let _ = fetchProviderResult
+        Button("New") {
+            showProviderMenu.toggle()
+        }
+        .popover(isPresented: $showProviderMenu, arrowEdge: .top) {
+            self.popover
+        }
+        .task(id: fetchID) {
+            await self.fetchProviders()
+        }
+        .alert("Conversation Name", item: $newConversationProvider) {
+            provider in
+            TextField("", text: $newConversationName)
+
+            HStack {
+                Button("Cancel", role: .cancel) {
+                    newConversationProvider = nil
+                }
+                Button("OK", role: .confirm) {
+                    newConversationProvider = nil
+                    let entered = newConversationName.trimmed
+                    self.newConversation = NewConversationParameter(
+                        name: entered,
+                        provider: provider
+                    )
+                }
+                .disabled(newConversationName.trimmed.isEmpty)
+            }
+        }
+
+    }
+
+    @ContentBuilder
+    private var popover: some View {
+        Group {
+            switch fetchProviderResult {
+            case .success(let options):
+                providerSelectionMenu(options)
+            case .failure(let error):
+                VStack(
+                    alignment: .center,
+                    spacing: UIConstants.standardSpacing / 4
+                ) {
+                    Text(
+                        "Error fetching providers: \(error.localizedDescription)"
+                    )
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: 180)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.8)
+
+                    Button("Retry") { self.fetchID += 1 }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.link)
+                }
+                .font(.subheadline)
+
+            case nil:
+                ProgressView()
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+        .padding(.all, UIConstants.standardSpacing / 2)
+        .frame(minWidth: 180, minHeight: 120, alignment: .leading)
+        .presentationCompactAdaptation(.popover)
+
+    }
+
+    private func fetchProviders() async {
+        self.fetchProviderResult = nil
+        do {
+            let providers = try await apiClient.providers()
+            self.fetchProviderResult = .success(providers)
+        } catch {
+            self.fetchProviderResult = .failure(error)
+        }
+    }
+
+    private func selectProvider(_ provider: AgentProviderInfo) {
+        /// Make sure the popover is dismissed before showing the alert
+        /// as we cannot present two view controller simultaneously
+        withAnimation(completionCriteria: .removed) {
+            self.showProviderMenu = false
+        } completion: {
+            Task {
+                try? await Task.sleep(for: .milliseconds(10))
+                self.newConversationProvider = provider
+            }
+        }
+    }
+
+    @ContentBuilder
+    private func providerSelectionMenu(_ options: [AgentProviderInfo])
+        -> some View
+    {
+        let options = options.sorted(by: {
+            let defaultOrder = $0.name < $1.name
+            guard $0.supported != $1.supported else { return defaultOrder }
+            if $0.supported { return true }
+            if $1.supported { return false }
+            return defaultOrder
+        })
+        let supportedOptions = options.filter { $0.supported }
+
+        VStack(alignment: .leading, spacing: 0) {
+            let buttonStyle = MenuButtonStyle(buttonHeight: optionHeight)
+            ForEach(options.enumerated(), id: \.element.id) { index, option in
+                Button(option.name) {
+                    self.selectProvider(option)
+                }
+                .disabled(!option.supported)
+                .buttonStyle(buttonStyle)
+                .background {
+                    if pressingIndex == index {
+                        Capsule()
+                            .fill(.clear)
+                            .glassEffect()
+                    }
+                }
+            }
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .updating($pressingIndex) { current, gestureState, _ in
+                    let y = current.location.y
+                    let draggingOptionIndex = draggingOptionIndex(
+                        y,
+                        in: supportedOptions.count
+                    )
+                    gestureState = draggingOptionIndex
+                }
+                .onEnded { value in
+                    let y = value.location.y
+                    guard
+                        let draggingOptionIndex = draggingOptionIndex(
+                            y,
+                            in: supportedOptions.count
+                        )
+                    else { return }
+                    self.selectProvider(options[draggingOptionIndex])
+                }
+        )
+    }
+
+    private func draggingOptionIndex(_ y: CGFloat, in count: Int) -> Int? {
+        let index = Int(y / optionHeight)
+        if index < 0 || index >= count {
+            return nil
+        }
+        return min(max(0, index), count - 1)
+    }
+
+    private struct MenuButtonStyle: ButtonStyle {
+        let buttonHeight: CGFloat
+        @Environment(\.isEnabled) private var isEnabled
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(isEnabled ? .primary : .secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, UIConstants.standardSpacing)
+                .frame(height: buttonHeight)
+                .contentShape(Capsule())
+        }
     }
 }

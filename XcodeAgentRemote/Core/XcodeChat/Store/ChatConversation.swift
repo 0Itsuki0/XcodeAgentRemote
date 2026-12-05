@@ -364,16 +364,9 @@ nonisolated extension ChatStore {
             return Chat(store: store, id: id, plist: plist)
         }
 
-        /// The executable agent resolved from the stored provider and model identifiers.
-        var agent: AgentProviderName? {
-            let model = plist["chatModelDefinitionId"] as? [String: Any]
-            let provider = model?["providerIdentifier"] as? [String: Any]
-            let builtIn =
-                (provider?["builtIn"] as? [String: Any])?["_0"]
-                as? [String: Any]
-            return AgentProviders.agent(
-                storedProviderIdentifier: builtIn?.keys.first,
-                modelIdentifier: model?["modelIdentifier"] as? String)
+        /// The chat's agent (`AgentProviderInfo.id`): its model identifier.
+        var agent: String? {
+            (plist["chatModelDefinitionId"] as? [String: Any])?["modelIdentifier"] as? String
         }
 
         /// The agent session id stored in `assistantConfiguration`.
@@ -491,10 +484,9 @@ nonisolated extension ChatStore {
         private var modelIdentifier: String
         private var providerIdentifier: Provider
 
-        init(modelIdentifier: String, agent: AgentProviderName) {
+        init(modelIdentifier: String, storedProviderIdentifier: String) {
             self.modelIdentifier = modelIdentifier
-            let identifier = AgentProviders.provider(for: agent)?.storedProviderIdentifier ?? agent.rawValue
-            self.providerIdentifier = .builtIn([identifier: Empty()])
+            self.providerIdentifier = .builtIn([storedProviderIdentifier: Empty()])
         }
     }
 

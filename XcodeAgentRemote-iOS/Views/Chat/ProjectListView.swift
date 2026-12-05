@@ -33,7 +33,7 @@ struct ProjectListView: View {
 
     var body: some View {
         Group {
-            if let error = projectViewModel.error {
+            if let error = projectViewModel.fetchError {
                 self.errorView(error)
             } else {
                 self.projectList
@@ -50,7 +50,7 @@ struct ProjectListView: View {
             if projectViewModel.isFetching {
                 ProgressView()
                     .controlSize(.extraLarge)
-            } else if projectViewModel.error == nil {
+            } else if projectViewModel.fetchError == nil {
                 ContentUnavailableView(
                     label: {
                         Label(
@@ -109,9 +109,10 @@ struct ProjectListView: View {
                             projectName: project.name,
                             projectId: project.id,
                             projectFile: projectFile,
+                            projectStore: project.store,
                             apiClient: projectViewModel.apiClient,
                             refresh: projectViewModel.loadProjects,
-                            error: projectViewModel.error,
+                            fetchError: projectViewModel.fetchError,
                             fetching: projectViewModel.isFetching
                         )
                         .environment(

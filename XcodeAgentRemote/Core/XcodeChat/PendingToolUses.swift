@@ -18,17 +18,17 @@ import Synchronization
 nonisolated enum PendingToolUses {
 
     /// Tool use ids by agent: tool use ids are an agent's own, and only that agent's provider reads them.
-    private static let idsByAgent = Mutex<[AgentProviderName: Set<String>]>([:])
+    private static let idsByAgent = Mutex<[String: Set<String>]>([:])
 
-    static func contains(_ toolUseID: String, agent: AgentProviderName) -> Bool {
+    static func contains(_ toolUseID: String, agent: String) -> Bool {
         idsByAgent.withLock { $0[agent]?.contains(toolUseID) ?? false }
     }
 
-    static func add(_ toolUseID: String, agent: AgentProviderName) {
+    static func add(_ toolUseID: String, agent: String) {
         idsByAgent.withLock { _ = $0[agent, default: []].insert(toolUseID) }
     }
 
-    static func remove(_ toolUseID: String, agent: AgentProviderName) {
+    static func remove(_ toolUseID: String, agent: String) {
         idsByAgent.withLock { _ = $0[agent]?.remove(toolUseID) }
     }
 }

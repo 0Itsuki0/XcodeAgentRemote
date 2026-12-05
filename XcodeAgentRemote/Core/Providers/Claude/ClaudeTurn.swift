@@ -42,7 +42,7 @@ nonisolated extension ClaudeProvider {
         sessionID: String, resume: Bool, permissionMode: XcodeAgentConfiguration.PermissionMode, modelID: String?
     ) -> [String] {
         var arguments = [
-            "mcpbridge", "run-agent", agent.rawValue,
+            "mcpbridge", "run-agent", agent,
             "-p",
             "--input-format=stream-json",
             "--output-format=stream-json",
@@ -55,7 +55,7 @@ nonisolated extension ClaudeProvider {
         if let prompt = XcodeChat.xcodeSystemPrompt() {
             arguments += ["--append-system-prompt", prompt]
         }
-        if let pluginDirectory = CommandExecutor.runCommand(["xcrun", "mcpbridge", "run-agent", "plugin", "path", "--plugin-format", agent.rawValue])?
+        if let pluginDirectory = CommandExecutor.runCommand(["xcrun", "mcpbridge", "run-agent", "plugin", "path", "--plugin-format", agent])?
             .trimmingCharacters(in: .whitespacesAndNewlines), !pluginDirectory.isEmpty
         {
             arguments += ["--plugin-dir", pluginDirectory]

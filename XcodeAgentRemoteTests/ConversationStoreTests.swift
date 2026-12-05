@@ -232,7 +232,7 @@
 
         private func createStatus(id: String, project: URL = ScenarioTestCommon.project) async throws -> Int? {
             let body = try JSONEncoder().encode(
-                CreateConversationRequest(id: id, project: project, agent: .claude, prompt: "hi", permissionModeOverride: .auto))
+                CreateConversationRequest(id: id, project: project, agent: ClaudeProvider.id, prompt: "hi", permissionModeOverride: .auto))
             return try await status(method: "POST", path: APIServerConstants.conversationsPath, body: body)
         }
 

@@ -321,7 +321,7 @@ nonisolated enum ClaudeTestScenarios {
                         "Use the Bash tool to run: touch \(allowedFile.path). Then reply DONE.",
                         to: .newConversation(
                             project: project,
-                            agent: .claude,
+                            agent: ClaudeProvider.id,
                             name: name
                         ),
                         answering: permission(allow: true)
@@ -476,7 +476,7 @@ nonisolated enum ClaudeTestScenarios {
                             "hi",
                             to: .newConversation(
                                 project: project,
-                                agent: .antigravity
+                                agent: "antigravity"
                             ),
                             answering: permission(allow: false)
                         )
@@ -687,7 +687,7 @@ nonisolated enum ClaudeTestScenarios {
                 "\"No response requested.\" after the answer"
             )
             try check(
-                !PendingToolUses.contains(toolUse.id, agent: .claude),
+                !PendingToolUses.contains(toolUse.id, agent: ClaudeProvider.agent),
                 "the old tool use is still marked waiting"
             )
             try check(
@@ -743,7 +743,7 @@ nonisolated enum ClaudeTestScenarios {
                 "the history has an interrupted marker"
             )
             try check(
-                !PendingToolUses.contains(toolUse.id, agent: .claude),
+                !PendingToolUses.contains(toolUse.id, agent: ClaudeProvider.agent),
                 "the old tool use is still marked waiting"
             )
             try check(
@@ -775,7 +775,7 @@ nonisolated enum ClaudeTestScenarios {
                 throw CheckFailed(description: "the agent made no request")
             }
             try check(
-                PendingToolUses.contains(request.toolUseID, agent: .claude),
+                PendingToolUses.contains(request.toolUseID, agent: ClaudeProvider.agent),
                 "the request is not marked waiting"
             )
             // Claude writes the tool use to the `.jsonl` shortly after it asks: kill only once it's there.
@@ -1013,7 +1013,7 @@ nonisolated enum ClaudeTestScenarios {
                         "name \(conversation.name), expected \(name)"
                     )
                     try check(
-                        conversation.provider?.name == .claude
+                        conversation.provider?.id == ClaudeProvider.id
                             && conversation.providerSessionID != nil,
                         "no Claude session"
                     )
@@ -1104,7 +1104,7 @@ nonisolated enum ClaudeTestScenarios {
                     client.startConversation(
                         id: conversationID,
                         project: newConversation.project,
-                        agent: .claude,
+                        agent: ClaudeProvider.id,
                         name: newConversation.name,
                         prompt: prompt,
                         permissionModeOverride: mode,

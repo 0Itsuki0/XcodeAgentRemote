@@ -12,7 +12,8 @@ nonisolated enum ClaudeProvider {}
 // MARK: - Provider
 
 nonisolated extension ClaudeProvider: AgentProvider {
-    static let agent = AgentProviderName.claude
+    static let agent = "claude"
+    static let displayName = "Claude Agent"
 
     /// Xcode's config folder for its Claude agent (`CLAUDE_CONFIG_DIR`).
     static let configDirectory = FileManager.default.homeDirectoryForCurrentUser
@@ -77,7 +78,7 @@ nonisolated extension ClaudeProvider: AgentProvider {
         else { return nil }
         return selectedModel(
             in: data,
-            models: AgentProviders.info(for: agent).models
+            models: AgentProviders.info(for: id).models
         )
     }
 

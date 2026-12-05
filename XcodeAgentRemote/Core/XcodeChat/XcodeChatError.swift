@@ -13,8 +13,8 @@ nonisolated enum XcodeChatError: LocalizedError {
     case storeNotFound(URL)
     case chatNotFound(id: String)
     /// Running turns is not implemented for this agent.
-    case agentNotImplemented(AgentProviderName)
-    /// The chat's agent is not one of the agents Xcode can run (`Agent`), or the chat doesn't say.
+    case agentNotImplemented(String)
+    /// The chat doesn't say which agent it uses.
     case unknownAgent(conversationID: String)
     /// The chat has no agent session id.
     case sessionMissing(conversationID: String)
@@ -42,7 +42,7 @@ nonisolated enum XcodeChatError: LocalizedError {
         case .chatNotFound(let id):
             "No such conversation: \(id)"
         case .agentNotImplemented(let agent):
-            "Agent \(agent.rawValue) is not implemented; implemented: \(AgentProviders.all.map { $0.agent.rawValue }.joined(separator: ", "))"
+            "Agent \(agent) is not implemented; implemented: \(AgentProviders.all.map { $0.id }.joined(separator: ", "))"
         case .unknownAgent(let id):
             "Unknown agent for Xcode chat \(id)"
         case .sessionMissing(let id):

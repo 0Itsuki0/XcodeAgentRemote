@@ -44,7 +44,7 @@
             try ChatStore.Chat.create(
                 store: store,
                 id: id,
-                modelDefinition: ChatStore.AgentModel(modelIdentifier: "claude-code", agent: .claude),
+                modelDefinition: ChatStore.AgentModel(modelIdentifier: "claude-code", storedProviderIdentifier: ClaudeProvider.storedProviderIdentifier),
                 sessionID: ClaudeProvider.newSessionID(),
                 name: "Test chat \(test.name)"
             ).save()

@@ -101,7 +101,7 @@ nonisolated enum XcodeChat {
     static func checkNewConversation(
         id: String?,
         project: URL,
-        agent: AgentProviderName
+        agent: String
     ) throws(XcodeChatError) -> String {
         let file = project.absoluteURL.standardizedFileURL
         guard FileManager.default.fileExists(atPath: file.path) else {
@@ -380,7 +380,7 @@ nonisolated enum XcodeChat {
                 id: newID,
                 modelDefinition: .init(
                     modelIdentifier: provider.modelIdentifier,
-                    agent: provider.agent
+                    storedProviderIdentifier: provider.storedProviderIdentifier
                 ),
                 sessionID: sessionID,
                 name: name ?? String(prompt.prefix(40))

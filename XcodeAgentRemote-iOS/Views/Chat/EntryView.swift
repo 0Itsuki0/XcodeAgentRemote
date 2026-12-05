@@ -105,7 +105,7 @@ struct EntryView: View {
                 self.focused.wrappedValue = false
             }
         )
-        .onChange(of: chatViewModel.selectedModel) {
+        .onChange(of: chatViewModel.selectedModel, initial: true) {
             self.selectedModel = chatViewModel.selectedModel
         }
     }
@@ -199,7 +199,6 @@ struct TextEntryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: standardSpacing / 2) {
-
             TextField("", text: $text, axis: .vertical)
                 .focused(focused)
                 .onSubmit {

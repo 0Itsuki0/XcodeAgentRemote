@@ -229,7 +229,7 @@ nonisolated struct APIServerClient: Sendable {
     func startConversation(
         id: String,
         projectFile: URL,
-        agent: AgentProviderName,
+        agent: String,
         name: String? = nil,
         prompt: String,
         permissionModeOverride: PermissionMode? = nil,

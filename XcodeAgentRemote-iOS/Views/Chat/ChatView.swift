@@ -57,11 +57,28 @@ where
 #endif
 
 extension ChatView {
-    
-    // TODO: - add new conversation init
+
     /// New conversation
-    
-    
+    init(
+        apiClient: APIServerClient,
+        provider: AgentProviderInfo,
+        conversationName: String,
+        projectName: String,
+        projectId: String,
+        projectFile: URL,
+        projectStore: URL,
+    ) {
+        self.chatViewModel = ChatViewModel(
+            apiClient: apiClient,
+            provider: provider,
+            conversationName: conversationName,
+            projectName: projectName,
+            projectId: projectId,
+            projectFile: projectFile,
+            projectStore: projectStore,
+        )
+    }
+
     /// Existing conversation
     init(
         apiClient: APIServerClient,

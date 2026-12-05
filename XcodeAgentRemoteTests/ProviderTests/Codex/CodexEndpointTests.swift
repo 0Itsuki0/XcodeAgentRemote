@@ -31,7 +31,7 @@ struct CodexEndpointTests {
             let base = URL(string: "http://127.0.0.1:\(port)")!
             let id = UUID().uuidString.lowercased()
             let project = ScenarioTestCommon.project
-            let create = CreateConversationRequest(id: id, project: project, agent: .codex, prompt: "Reply with only pong.")
+            let create = CreateConversationRequest(id: id, project: project, agent: CodexProvider.id, prompt: "Reply with only pong.")
             let first = try await events(base.appending(path: APIServerConstants.conversationsPath), body: create)
             #expect(first.contains { if case .assistantMessage(let text) = $0 { text.lowercased().contains("pong") } else { false } })
             let decoder = JSONDecoder()
@@ -40,10 +40,10 @@ struct CodexEndpointTests {
             let (detailData, detailResponse) = try await URLSession.shared.data(from: detailURL)
             try #require((detailResponse as? HTTPURLResponse)?.statusCode == 200)
             let conversation = try decoder.decode(XcodeConversationDetail.self, from: detailData)
-            #expect(conversation.provider?.name == .codex)
+            #expect(conversation.provider?.id == CodexProvider.id)
             let (providerData, _) = try await URLSession.shared.data(from: base.appending(path: APIServerConstants.providersPath))
             let providers = try decoder.decode([AgentProviderInfo].self, from: providerData)
-            #expect(conversation.provider == providers.first { $0.name == .codex })
+            #expect(conversation.provider == providers.first { $0.id == CodexProvider.id })
             let file = FileManager.default.temporaryDirectory.appending(path: "CodexEndpoint-\(UUID().uuidString)")
             let url = base.appending(path: APIServerConstants.path(APIServerConstants.messagePath, conversationID: id))
             let waiting = try await events(url, body: MessageRequest.prompt(
@@ -65,8 +65,8 @@ struct CodexEndpointTests {
         let id = "A4C7B03F-7668-4042-8FE9-9D25EB57C0F3"
         let project = try #require(ChatStore.listProjects().first { $0.conversations.contains { $0.id == id } })
         let chat = try #require(project.conversations.first { $0.id == id })
-        #expect(chat.provider == .codex)
-        #expect(ChatStore.Chat.load(store: project.store, id: chat.id)?.agent == .codex)
+        #expect(chat.provider == CodexProvider.id)
+        #expect(ChatStore.Chat.load(store: project.store, id: chat.id)?.agent == CodexProvider.id)
         let server = APIServer(watchingConversations: { [] }, watchConversation: { _ in }, stopWatchingConversation: { _ in })
         let port = try await server.start(port: 0)
         do {
@@ -75,16 +75,16 @@ struct CodexEndpointTests {
             decoder.dateDecodingStrategy = .iso8601
             let (providerData, _) = try await URLSession.shared.data(from: base.appending(path: APIServerConstants.providersPath))
             let providers = try decoder.decode([AgentProviderInfo].self, from: providerData)
-            #expect(providers.first { $0.name == .codex }?.supported == true)
+            #expect(providers.first { $0.id == CodexProvider.id }?.supported == true)
             let (listData, _) = try await URLSession.shared.data(from: base.appending(path: APIServerConstants.projectsPath))
             let projects = try decoder.decode([XcodeProject].self, from: listData)
-            #expect(projects.flatMap(\.conversations).first { $0.id == chat.id }?.provider == .codex)
+            #expect(projects.flatMap(\.conversations).first { $0.id == chat.id }?.provider == CodexProvider.id)
             let url = base.appending(path: APIServerConstants.path(APIServerConstants.conversationPath, conversationID: chat.id.lowercased()))
             let (data, response) = try await URLSession.shared.data(from: url)
             try #require((response as? HTTPURLResponse)?.statusCode == 200, "\(String(decoding: data, as: UTF8.self))")
             let detail = try decoder.decode(XcodeConversationDetail.self, from: data)
-            #expect(detail.provider?.name == .codex)
-            #expect(detail.provider == providers.first { $0.name == .codex })
+            #expect(detail.provider?.id == CodexProvider.id)
+            #expect(detail.provider == providers.first { $0.id == CodexProvider.id })
             #expect(detail.id == chat.id)
             #expect(!detail.history.isEmpty)
             #expect(detail.history.contains { if case .userMessage = $0 { true } else { false } })
@@ -97,10 +97,10 @@ struct CodexEndpointTests {
 
     @Test func completedScenarioHistoriesDoNotOfferAnsweredRequestsAgain() async throws {
         // The user's failing Codex screenshot and the working Claude scenario D46C7D88.
-        let cases: [(String, AgentProviderName)] = [
-            ("53DFEA49-41C2-4539-B74C-B9E3C941EF33", .codex),
-            ("DF0088F0-1E22-4659-9D95-1C3725B95FBA", .claude),
-            ("673462C1-7F12-4DD8-ABD7-200B40BE4959", .codex),
+        let cases: [(String, String)] = [
+            ("53DFEA49-41C2-4539-B74C-B9E3C941EF33", CodexProvider.id),
+            ("DF0088F0-1E22-4659-9D95-1C3725B95FBA", ClaudeProvider.id),
+            ("673462C1-7F12-4DD8-ABD7-200B40BE4959", CodexProvider.id),
         ]
         let server = APIServer(watchingConversations: { [] }, watchConversation: { _ in }, stopWatchingConversation: { _ in })
         let port = try await server.start(port: 0)
@@ -113,7 +113,7 @@ struct CodexEndpointTests {
                 let (data, response) = try await URLSession.shared.data(from: url)
                 try #require((response as? HTTPURLResponse)?.statusCode == 200)
                 let detail = try decoder.decode(XcodeConversationDetail.self, from: data)
-                #expect(detail.provider?.name == provider)
+                #expect(detail.provider?.id == provider)
                 #expect(detail.history.contains { if case .assistantMessage(let text) = $0 { text.contains("Green") } else { false } })
                 #expect(detail.history.waitingForUser.isEmpty, "\(id): stale pending request after the answer")
                 if id == "673462C1-7F12-4DD8-ABD7-200B40BE4959" {
@@ -126,7 +126,7 @@ struct CodexEndpointTests {
                         } else { false }
                     })
                 }
-                if let sessionID = detail.providerSessionID, provider == .codex {
+                if let sessionID = detail.providerSessionID, provider == CodexProvider.id {
                     #expect(CodexProvider.pendingToolUse(sessionID: sessionID) == nil)
                 }
                 for request in detail.history.waitingForUser {
@@ -141,7 +141,7 @@ struct CodexEndpointTests {
     }
 
     @Test(.timeLimit(.minutes(3))) func modelOverrideAppliesToNewAndExistingPrompts() async throws {
-        let models = AgentProviders.info(for: .codex).models.filter(\.isAvailable)
+        let models = AgentProviders.info(for: CodexProvider.id).models.filter(\.isAvailable)
         try #require(models.count >= 2, "Two advertised Codex models are needed to verify switching models")
         let firstModel = models[0].resolvedModel
         let secondModel = models[1].resolvedModel
@@ -153,7 +153,7 @@ struct CodexEndpointTests {
             let id = UUID().uuidString
             let project = ScenarioTestCommon.project
             _ = try await events(base.appending(path: APIServerConstants.conversationsPath),
-                body: CreateConversationRequest(id: id, project: project, agent: .codex,
+                body: CreateConversationRequest(id: id, project: project, agent: CodexProvider.id,
                     prompt: "Reply with only pong."))
             let sessionID = try #require(try ChatStore.conversation(id: id).providerSessionID)
             func recordedModels() throws -> [String] {

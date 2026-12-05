@@ -11,21 +11,10 @@ nonisolated extension ChatStore {
     /// An entry of `CodingAssistantManifest.plist` (same as each chat's `metadata.plist`).
     struct ManifestEntry: Decodable {
         struct AgentModel: Decodable {
-            struct Provider: Decodable {
-                struct BuiltIn: Decodable {
-                    struct Empty: Decodable {}
-                    var _0: [String: Empty]  // {"<provider name>": {}}
-                }
-                var builtIn: BuiltIn?
-            }
             var modelIdentifier: String?
-            var providerIdentifier: Provider?
 
-            var agent: AgentProviderName? {
-                AgentProviders.agent(
-                    storedProviderIdentifier: providerIdentifier?.builtIn?._0.keys.first,
-                    modelIdentifier: modelIdentifier)
-            }
+            /// The chat's agent (`AgentProviderInfo.id`): its model identifier.
+            var agent: String? { modelIdentifier }
         }
         var id: String
         var name: String?

@@ -41,14 +41,14 @@ struct CodexScenarioTests {
         let allowed = folder.appending(path: "allowed")
         let firstPrompt = "Use exec_command to run exactly: touch \(allowed.path). Then reply DONE."
         let first = try await send(firstPrompt,
-            to: .newConversation(project: Self.project, agent: .codex, name: "Codex scenario \(id)", id: id),
+            to: .newConversation(project: Self.project, agent: CodexProvider.id, name: "Codex scenario \(id)", id: id),
             answering: { .permission(toolUseID: $0.toolUseID, allow: true) })
         #expect(FileManager.default.fileExists(atPath: allowed.path))
         #expect(reply(first).contains("DONE"))
         let chat = try ChatStore.conversation(id: id)
         let sessionID = try #require(chat.providerSessionID)
         #expect(sessionID != id.lowercased())
-        #expect(chat.provider?.name == .codex)
+        #expect(chat.provider?.id == CodexProvider.id)
         #expect(try CodexProvider.transcriptFile(sessionID: sessionID.uppercased()) == CodexProvider.transcriptFile(sessionID: sessionID))
         #expect(CodexProvider.workingDirectory(sessionID: sessionID)?.standardizedFileURL == Self.project.deletingLastPathComponent().standardizedFileURL)
         let denied = folder.appending(path: "denied")
@@ -83,7 +83,7 @@ struct CodexScenarioTests {
         let id = UUID().uuidString
         let first = try await send(
             "Use request_user_input_async to ask which color I prefer, with Red, Green, Blue as the options. Wait for my answer, then reply with only that color.",
-            to: .newConversation(project: Self.project, agent: .codex, id: id),
+            to: .newConversation(project: Self.project, agent: CodexProvider.id, id: id),
             answering: { request in
                 guard case .questions(let id, let questions) = request else { return .permission(toolUseID: request.toolUseID, allow: false) }
                 return .questions(toolUseID: id, answers: Dictionary(uniqueKeysWithValues: questions.map { ($0.question, ["Green"]) }))
@@ -107,7 +107,7 @@ struct CodexScenarioTests {
         let file = FileManager.default.temporaryDirectory.appending(path: "CodexPatch-\(id).txt")
         defer { try? FileManager.default.removeItem(at: file) }
         let events = try await send("Use apply_patch to create \(file.path) containing exactly hello followed by a newline. Then reply DONE.",
-            to: .newConversation(project: Self.project, agent: .codex, id: id),
+            to: .newConversation(project: Self.project, agent: CodexProvider.id, id: id),
             answering: { .permission(toolUseID: $0.toolUseID, allow: true) })
         #expect(try String(contentsOf: file, encoding: .utf8) == "hello\n")
         #expect(events.contains { if case .toolUse(let use) = $0 { use.name == "apply_patch" } else { false } })
@@ -128,7 +128,7 @@ struct CodexScenarioTests {
     }
     @Test(.timeLimit(.minutes(5))) func stoppedRequestsResumeWithTheirAnswers() async throws {
         let id = UUID().uuidString
-        _ = try await send("Reply with only pong.", to: .newConversation(project: Self.project, agent: .codex, id: id),
+        _ = try await send("Reply with only pong.", to: .newConversation(project: Self.project, agent: CodexProvider.id, id: id),
             answering: { .permission(toolUseID: $0.toolUseID, allow: false) })
         let target = MessageTarget.conversation(id: id, project: Self.project)
         let sessionID = try #require(try ChatStore.conversation(id: id).providerSessionID)
@@ -139,7 +139,7 @@ struct CodexScenarioTests {
                 "Use exec_command to run exactly: touch \(file.path). If denied do not retry; reply DENIED. Otherwise reply DONE.",
                 to: target, permissionModeOverride: .manual, permissionTimeout: 120))
             let request = try #require(waiting.waitingForUser.last)
-            #expect(PendingToolUses.contains(request.toolUseID, agent: .codex))
+            #expect(PendingToolUses.contains(request.toolUseID, agent: CodexProvider.agent))
             #expect(try ChatStore.history(conversationID: id).waitingForUser.last?.toolUseID == request.toolUseID)
             await #expect {
                 _ = try await collect(XcodeChat.sendMessage("Reply pong.", to: target))
@@ -159,7 +159,7 @@ struct CodexScenarioTests {
             #expect(resumed.waitingForUser.isEmpty)
             #expect(FileManager.default.fileExists(atPath: file.path) == allow)
             #expect(try ChatStore.history(conversationID: id).waitingForUser.isEmpty)
-            #expect(!PendingToolUses.contains(request.toolUseID, agent: .codex))
+            #expect(!PendingToolUses.contains(request.toolUseID, agent: CodexProvider.agent))
         }
     }
 
@@ -168,7 +168,7 @@ struct CodexScenarioTests {
         let target = MessageTarget.conversation(id: id, project: Self.project)
         let approved = try await send(
             "Present a one-step plan to run echo planned. Use request_user_input_async to ask whether I approve it, with Approve and Reject as options. Wait for my answer. If approved, run it with exec_command and reply with the output.",
-            to: .newConversation(project: Self.project, agent: .codex, id: id),
+            to: .newConversation(project: Self.project, agent: CodexProvider.id, id: id),
             answering: { request in
                 if case .questions(let toolID, let questions) = request {
                     return .questions(toolUseID: toolID, answers: Dictionary(uniqueKeysWithValues: questions.map { ($0.question, ["Approve"]) }))
@@ -204,7 +204,7 @@ struct CodexScenarioTests {
         let provisionalID = CodexProvider.newSessionID()
         let store = ChatStore.storeDirectory(forProject: Self.project)
         let chat = try ChatStore.Chat.create(store: store, id: id,
-            modelDefinition: .init(modelIdentifier: CodexProvider.modelIdentifier, agent: .codex),
+            modelDefinition: .init(modelIdentifier: CodexProvider.modelIdentifier, storedProviderIdentifier: CodexProvider.storedProviderIdentifier),
             sessionID: provisionalID, name: "Empty Codex scenario")
         try chat.save()
         #expect(try ChatStore.history(conversationID: id).isEmpty)
@@ -219,7 +219,7 @@ struct CodexScenarioTests {
     @Test(.timeLimit(.minutes(3))) func stoppedNativeQuestionIsAnsweredInPlace() async throws {
         let id = UUID().uuidString
         let target = MessageTarget.conversation(id: id, project: Self.project)
-        _ = try await send("Reply with only pong.", to: .newConversation(project: Self.project, agent: .codex, id: id),
+        _ = try await send("Reply with only pong.", to: .newConversation(project: Self.project, agent: CodexProvider.id, id: id),
             answering: { .permission(toolUseID: $0.toolUseID, allow: false) })
         let sessionID = try #require(try ChatStore.conversation(id: id).providerSessionID)
         let events = try await collect(XcodeChat.sendMessage(
@@ -242,7 +242,7 @@ struct CodexScenarioTests {
         let history = try ChatStore.history(conversationID: id)
         #expect(history.waitingForUser.isEmpty)
         #expect(history.contains(.userResponse(answer)))
-        #expect(!PendingToolUses.contains(toolID, agent: .codex))
+        #expect(!PendingToolUses.contains(toolID, agent: CodexProvider.agent))
         // Fetch again without the app-session events, as after restarting the server.
         CodexProvider.remembered.withLock { $0[sessionID.lowercased()] = nil }
         let reloaded = try ChatStore.history(conversationID: id)

@@ -9,11 +9,11 @@ import Foundation
 
 /// Which chat a message goes to (`sendMessage`).
 nonisolated enum MessageTarget: Sendable {
-    /// Start a new chat in the project (`.xcodeproj` / `.xcworkspace`) with this agent. `id`: the chat's UUID (any
-    /// case; `XcodeChat.checkNewConversation`), or nil for a new one.
+    /// Start a new chat in the project (`.xcodeproj` / `.xcworkspace`) with this agent (`AgentProviderInfo.id`). `id`:
+    /// the chat's UUID (any case; `XcodeChat.checkNewConversation`), or nil for a new one.
     case newConversation(
         project: URL,
-        agent: AgentProviderName,
+        agent: String,
         name: String? = nil,
         id: String? = nil
     )

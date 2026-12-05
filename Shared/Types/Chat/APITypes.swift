@@ -35,9 +35,14 @@ nonisolated struct RenameConversationRequest: Codable, Sendable {
 }
 
 /// Response to `GET /providers`: `[AgentProviderInfo]`
-/// One agent provider: whether this app supports it, and the models the provider itself offers.
-nonisolated struct AgentProviderInfo: Codable, Sendable, Hashable, Equatable {
-    var name: AgentProviderName
+/// One agent Xcode has (a built-in agent with models cached, or a custom ACP agent): whether this app supports it,
+/// and the models the agent itself offers.
+nonisolated struct AgentProviderInfo: Identifiable, Codable, Sendable, Hashable, Equatable {
+    /// Xcode's id for the agent: a built-in agent's chat model identifier (`IDEChatGatewayModels.<id>`, e.g.
+    /// "claude-code", "codex"), or a custom ACP agent's UUID (`CodingAssistant/ACP/<id>.plist`).
+    var id: String
+    /// The name Xcode shows, e.g. "Claude Agent", "strands".
+    var name: String
     /// This app can run its chats (it has a provider for it).
     var supported: Bool
     /// The models the provider offers, as Xcode last got them from its agent; empty if Xcode has none for it.
@@ -55,7 +60,8 @@ nonisolated struct CreateConversationRequest: Codable, Sendable {
     var id: String
     /// The project (`.xcodeproj` / `.xcworkspace`) the chat belongs to, as a file URL.
     var project: URL
-    var agent: AgentProviderName
+    /// The agent's id (`AgentProviderInfo.id`).
+    var agent: String
     /// nil: the start of the prompt.
     var name: String? = nil
     var prompt: String

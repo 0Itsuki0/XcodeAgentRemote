@@ -78,7 +78,7 @@ struct CodexHistoryTests {
         let model = try JSONDecoder().decode(AgentModel.self, from: Data(#"{"id":"codex-model","name":"Codex model","isAvailable":true}"#.utf8))
         #expect(model.resolvedModel == model.id)
         #expect(!model.supportsAutoMode)
-        #expect(AgentProviders.provider(for: .codex)?.agent == .codex)
+        #expect(AgentProviders.provider(for: CodexProvider.id)?.agent == "codex")
     }
 
     @Test func nativeCommandAndPatchResultsKeepTheirIDs() {

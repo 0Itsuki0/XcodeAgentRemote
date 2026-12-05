@@ -42,8 +42,8 @@ nonisolated enum APIServerConstants {
     /// `POST /conversations/<Xcode chat UUID>/rename` with a `RenameConversationRequest` body → `SuccessResponse` once
     /// the chat's name is changed in Xcode's store. 404 if there is no such chat, 409 while a turn runs in it.
     static let renamePath = "conversations/:\(conversationIDParameter)/rename"
-    /// `GET /providers` → `[AgentProviderInfo]`: every agent provider, whether this app supports it, and the models
-    /// the provider offers (`AgentProviders.infos`).
+    /// `GET /providers` → `[AgentProviderInfo]`: every agent Xcode has (built-in and custom ACP), whether this app
+    /// supports it, and the models the agent offers (`AgentProviders.infos`).
     static let providersPath = "providers"
 
     // MARK: - Path parameters

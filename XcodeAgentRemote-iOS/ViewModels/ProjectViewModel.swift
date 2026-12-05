@@ -49,10 +49,10 @@ private let category = Logger.category(#fileID)
 @Observable class ProjectViewModel {
     private(set) var projects: [XcodeProject] = []
 
-    private(set) var error: NetworkError? {
+    private(set) var fetchError: NetworkError? {
         didSet {
-            guard let error else { return }
-            logger.error(category: category, error: error)
+            guard let fetchError else { return }
+            logger.error(category: category, error: fetchError)
         }
     }
 
@@ -99,7 +99,7 @@ private let category = Logger.category(#fileID)
     func loadProjects() async {
         guard !isFetching else { return }
         self.isFetching = true
-        self.error = nil
+        self.fetchError = nil
         defer {
             isFetching = false
         }
@@ -107,7 +107,7 @@ private let category = Logger.category(#fileID)
             self.projects = try await apiClient.projects()
             self.projects = projects
         } catch {
-            self.error = error
+            self.fetchError = error
             self.projects = []
         }
     }

@@ -11,7 +11,9 @@ import Foundation
 /// Implemented per provider in `Providers/`.
 nonisolated protocol AgentProvider: SendableMetatype {
     /// The executable name accepted by `xcrun mcpbridge run-agent`.
-    static var agent: AgentProviderName { get }
+    static var agent: String { get }
+    /// The name Xcode shows for the agent, e.g. "Claude Agent".
+    static var displayName: String { get }
     /// Xcode's stored provider key, which can differ from its executable name.
     static var storedProviderIdentifier: String { get }
     /// A session's events, from the agent's own session storage.
@@ -73,38 +75,35 @@ nonisolated protocol AgentProvider: SendableMetatype {
 }
 
 nonisolated extension AgentProvider {
-    static var storedProviderIdentifier: String { agent.rawValue }
+    static var storedProviderIdentifier: String { agent }
+    /// Xcode's id for the agent (`AgentProviderInfo.id`): its chat model identifier.
+    static var id: String { modelIdentifier }
 }
 
 /// The providers implemented so far.
 nonisolated enum AgentProviders {
     static let all: [any AgentProvider.Type] = [ClaudeProvider.self, CodexProvider.self]
 
-    static func agent(storedProviderIdentifier: String?, modelIdentifier: String?) -> AgentProviderName? {
-        if let provider = all.first(where: {
-            $0.storedProviderIdentifier == storedProviderIdentifier && $0.modelIdentifier == modelIdentifier
-        }) {
-            return provider.agent
-        }
-        return storedProviderIdentifier.flatMap(AgentProviderName.init(rawValue:))
+    /// The provider of an agent, by its id (`AgentProviderInfo.id`); nil if this app doesn't implement it.
+    static func provider(for id: String) -> (any AgentProvider.Type)? {
+        all.first { $0.id == id }
     }
 
-    static func provider(for agent: AgentProviderName) -> (
-        any AgentProvider.Type
-    )? {
-        all.first { $0.agent == agent }
-    }
-
-    /// Every provider name, whether this app supports it, and the models the provider offers (Xcode's cache).
+    /// Every agent Xcode has: the built-in agents it has models cached for, then the custom ACP agents.
     static func infos() -> [AgentProviderInfo] {
-        AgentProviderName.allCases.map { info(for: $0) }
+        XcodeAgentConfiguration.gatewayModelAgentIDs().map { info(for: $0) }
+            + XcodeAgentConfiguration.acpAgents().map { info(for: $0.id, name: $0.name) }
     }
 
-    static func info(for name: AgentProviderName) -> AgentProviderInfo {
-        let models = XcodeAgentConfiguration.gatewayModels(of: name)
+    /// An agent's info: its provider if this app implements it, and the models Xcode has cached for it.
+    /// `name`: the name Xcode shows, if known (a custom ACP agent's); else the provider's, else the id.
+    static func info(for id: String, name: String? = nil) -> AgentProviderInfo {
+        let models = XcodeAgentConfiguration.gatewayModels(of: id)
+        let provider = provider(for: id)
         return AgentProviderInfo(
-            name: name,
-            supported: provider(for: name) != nil,
+            id: id,
+            name: name ?? provider?.displayName ?? id,
+            supported: provider != nil,
             models: models?.models ?? [],
             defaultModel: models?.defaultModel,
             supportsCustomModelIdentifier: models?.supportsCustomModelIdentifier ?? false)

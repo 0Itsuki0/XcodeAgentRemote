@@ -3,7 +3,8 @@ import Foundation
 nonisolated enum CodexProvider {}
 
 nonisolated extension CodexProvider: AgentProvider {
-    static let agent = AgentProviderName.codex
+    static let agent = "codex"
+    static let displayName = "Codex"
     static let storedProviderIdentifier = "gms"
     static let modelIdentifier = "codex"
     static let configDirectory = FileManager.default.homeDirectoryForCurrentUser
@@ -42,7 +43,7 @@ nonisolated extension CodexProvider: AgentProvider {
     static func selectedModel(sessionID: String) -> AgentModel? {
         guard let file = try? transcriptFile(sessionID: sessionID),
               let data = try? Data(contentsOf: file) else { return nil }
-        return selectedModel(in: data, models: AgentProviders.info(for: agent).models)
+        return selectedModel(in: data, models: AgentProviders.info(for: id).models)
     }
 
     static func selectedModel(in data: Data, models: [AgentModel]) -> AgentModel? {
