@@ -59,7 +59,7 @@ struct ProjectListView: View {
                         )
                     },
                     actions: {
-                        Button("refresh", action: reloadProjectSync)
+                        Button("Refresh", action: reloadProjectSync)
                     }
                 )
                 .frame(maxHeight: .infinity, alignment: .center)
@@ -138,6 +138,7 @@ struct ProjectListView: View {
                 }
             }
         }
+        .scrollDisabled(allProjects.isEmpty)
         .contentMargins(.top, UIConstants.standardTopMargin)
         .refreshable {
             await projectViewModel.loadProjects()

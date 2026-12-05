@@ -82,12 +82,32 @@ private let category = Logger.category(#fileID)
             return
         }
 
+        if self.projects[conversation.projectId]?.conversations[
+            conversation.conversationId
+        ] == nil {
+            Task {
+                /// a little wait for the server to reflect
+                try? await Task.sleep(for: .milliseconds(200))
+                await self.loadProjects()
+            }
+            return
+        }
+
         self.projects[conversation.projectId]?.conversations[
             conversation.conversationId
         ]?.isUnread = false
-        self.projects[conversation.projectId]?.conversations[
-            conversation.conversationId
-        ]?.lastActivityDate = conversation.lastActivityDate
+        switch message.changeType {
+        case .newMessage(let date):
+            self.projects[conversation.projectId]?.conversations[
+                conversation.conversationId
+            ]?.lastActivityDate = date
+        case .rename(let string):
+            self.projects[conversation.projectId]?.conversations[
+                conversation.conversationId
+            ]?.name = string
+        case nil:
+            break
+        }
     }
 
     private func projectForConversation(_ id: String) -> XcodeProject? {

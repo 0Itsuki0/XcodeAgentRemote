@@ -192,6 +192,52 @@ nonisolated struct APIServerClient: Sendable {
         return try NetworkService.decode(SuccessResponse.self, from: data)
     }
 
+    /// `DELETE /conversations/<Xcode chat UUID>`: deletes the chat from Xcode's store on the Mac (its agent's session is
+    /// kept, as Xcode does); returns once it did. Throws `NetworkError.badResponse` with 404 if there is no such chat,
+    /// 409 while a turn runs in it.
+    func deleteConversation(id: String) async throws(NetworkError) -> SuccessResponse {
+        let data = try await NetworkService.sendURLRequest(
+            url: baseURL.appending(
+                path: APIServerConstants.path(
+                    APIServerConstants.conversationPath,
+                    conversationID: id
+                )
+            ),
+            method: .delete,
+            headers: Self.headers(Self.jsonResponse, authHeader: authHeader),
+            body: nil
+        )
+        return try NetworkService.decode(SuccessResponse.self, from: data)
+    }
+
+    /// `POST /conversations/<Xcode chat UUID>/rename`: renames the chat in Xcode's store on the Mac; returns once it
+    /// did. Throws `NetworkError.badResponse` with 404 if there is no such chat, 409 while a turn runs in it.
+    func renameConversation(id: String, to name: String) async throws(NetworkError)
+        -> SuccessResponse
+    {
+        let body: Data
+        do {
+            body = try NetworkService.encode(RenameConversationRequest(name: name))
+        } catch {
+            throw .other(error)
+        }
+        let data = try await NetworkService.sendURLRequest(
+            url: baseURL.appending(
+                path: APIServerConstants.path(
+                    APIServerConstants.renamePath,
+                    conversationID: id
+                )
+            ),
+            method: .post,
+            headers: Self.headers(
+                Self.jsonRequest,
+                authHeader: authHeader
+            ),
+            body: body
+        )
+        return try NetworkService.decode(SuccessResponse.self, from: data)
+    }
+
     /// `POST /conversations/<Xcode chat UUID>/watch`: starts (`watch` true) or stops watching the conversation on the
     /// Mac; returns once it did. Throws `NetworkError.badResponse` with 404 if there is no such chat (or its transcript
     /// is missing), 501 if not implemented for its agent.

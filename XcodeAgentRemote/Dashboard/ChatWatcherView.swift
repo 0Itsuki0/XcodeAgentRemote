@@ -158,7 +158,7 @@ private struct ConversationListView: View {
                         )
                     },
                     actions: {
-                        Button("refresh", action: refresh)
+                        Button("Refresh", action: refresh)
                     }
                 )
 

@@ -40,11 +40,7 @@ private let category = Logger.category(#fileID)
             ?? providerInfo?.models.first
     }
 
-    private var conversationDetail: XcodeConversationDetail? = nil {
-        didSet {
-            self.updateConversationParameters()
-        }
-    }
+    private var conversationDetail: XcodeConversationDetail?
 
     /// whether the mac app is watching the chat for updates
     private(set) var isWatching: Bool
@@ -56,6 +52,8 @@ private let category = Logger.category(#fileID)
 
     private(set) var isProcessingWatch: Bool = false
 
+    private(set) var isRenaming: Bool = false
+
     private(set) var fetchError: Error? = nil {
         didSet {
             guard let fetchError else { return }
@@ -63,10 +61,11 @@ private let category = Logger.category(#fileID)
         }
     }
 
-    var watchError: Error? = nil {
+    /// Error to display as alert: watch/unwatch, rename
+    var alertError: Error? = nil {
         didSet {
-            guard let watchError else { return }
-            logger.error(category: category, error: watchError)
+            guard let alertError else { return }
+            logger.error(category: category, error: alertError)
         }
     }
 
@@ -87,10 +86,11 @@ private let category = Logger.category(#fileID)
 
     private let isNewConversation: Bool
 
-    /// wether the app should perform save / watch / read / fetch on the conversation
+    /// wether the app should perform server calls other than send messages
+    /// ex: save / watch / read / fetch  / rename on the conversation
     /// actions on a a new conversation without any message will fail
     /// because the conversation is technically speaking not created yet.
-    var allowFetchWatchAction: Bool {
+    var allowNonMessageAction: Bool {
         if !isNewConversation { return true }
         return !self.history.isEmpty
     }
@@ -197,7 +197,7 @@ private let category = Logger.category(#fileID)
 
     func fetchConversationDetail() async {
         guard !self.isFetching else { return }
-        guard self.allowFetchWatchAction else { return }
+        guard self.allowNonMessageAction else { return }
         self.fetchError = nil
         self.isFetching = true
         defer { self.isFetching = false }
@@ -206,6 +206,7 @@ private let category = Logger.category(#fileID)
                 id: self.conversationId
             )
             self.conversationDetail = conversationDetail
+            self.updateConversationParameters()
             self.markConversationAsRead()
         } catch {
             self.fetchError = error
@@ -213,11 +214,39 @@ private let category = Logger.category(#fileID)
         }
     }
 
+    func renameConversation(to name: String) {
+        guard name.trimmed != self.conversationName.trimmed,
+            !name.trimmed.isEmpty
+        else { return }
+        guard !self.isRenaming else { return }
+        guard self.allowNonMessageAction else {
+            /// this new name will be reflected on the first message
+            self.conversationName = name
+            return
+        }
+
+        self.alertError = nil
+        self.isRenaming = true
+        defer { self.isRenaming = false }
+
+        Task {
+            do {
+                let _ = try await apiClient.renameConversation(
+                    id: conversationId,
+                    to: name
+                )
+                self.conversationName = name
+            } catch {
+                self.alertError = error
+            }
+        }
+    }
+
     func watchConversation(shouldWatch: Bool) {
         guard !self.isProcessingWatch else { return }
-        guard self.allowFetchWatchAction else { return }
+        guard self.allowNonMessageAction else { return }
 
-        self.watchError = nil
+        self.alertError = nil
         self.isProcessingWatch = true
         defer { self.isProcessingWatch = false }
 
@@ -229,7 +258,7 @@ private let category = Logger.category(#fileID)
                 )
                 self.isWatching = shouldWatch
             } catch {
-                self.watchError = error
+                self.alertError = error
             }
         }
     }
@@ -252,7 +281,7 @@ private let category = Logger.category(#fileID)
     private func updateConversationParameters() {
         /// NOT resetting in case the failure is just a temporary network error
         guard let conversationDetail else { return }
-        conversationName = conversationDetail.name
+        conversationName = conversationDetail.displayName
         projectName = conversationDetail.project.name
         let resetHistory =
             !self.history.isEmpty && self.history != conversationDetail.history
@@ -262,7 +291,7 @@ private let category = Logger.category(#fileID)
         logger.info(
             category: category,
             message:
-                "Pending user request count: \(self.pendingUserRequest.count)"
+                "update conversation parameter Pending user request count: \(self.pendingUserRequest.count)"
         )
         if resetHistory { historyViewID = UUID() }
     }
@@ -285,9 +314,6 @@ private let category = Logger.category(#fileID)
         self.turnError = nil
         let stream: AsyncThrowingStream<ChatEvent, Error>
         if isNew {
-            // TODO: - check create new conversation
-            print("new conversation")
-
             stream = apiClient.startConversation(
                 id: self.conversationId,
                 projectFile: projectFile,
@@ -299,8 +325,6 @@ private let category = Logger.category(#fileID)
                 modelID: modelID
             )
         } else {
-            print("existing conversation")
-
             stream = apiClient.sendMessage(
                 prompt,
                 conversationID: conversationId,
@@ -391,7 +415,7 @@ private let category = Logger.category(#fileID)
                 logger.info(
                     category: category,
                     message:
-                        "Pending user request count: \(self.pendingUserRequest.count)"
+                        "stream event Pending user request count: \(self.pendingUserRequest.count)"
                 )
                 self.lastActivityDate = Date()
             } catch {

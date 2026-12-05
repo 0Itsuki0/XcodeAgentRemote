@@ -13,10 +13,14 @@ struct SelectedConversationDidChange: NotificationCenter.MainActorMessage {
     struct Conversation: Sendable, Hashable, Equatable {
         var conversationId: String
         var projectId: String
-        var lastActivityDate: Date
+    }
+    enum ChangeType: Hashable, Equatable {
+        case newMessage(Date)
+        case rename(String)
     }
 
     let conversation: Conversation?
+    let changeType: ChangeType?
 }
 
 extension NotificationCenter.MessageIdentifier
@@ -31,27 +35,30 @@ where
 #if DEBUG
     extension ChatView {
         static func debugUI() -> ChatView {
-            ChatView(
-                chatViewModel: ChatViewModel(
-                    debugEventJson: DebugConstants.chatEventJsonURL
-                )
+            let viewModel = ChatViewModel(
+                debugEventJson: DebugConstants.chatEventJsonURL
+            )
+            return ChatView(
+                chatViewModel: viewModel,
+                conversationName: viewModel.conversationName
             )
         }
 
         static func debugServerCall(_ apiClient: APIServerClient) -> ChatView {
-            ChatView(
+            let name = "Debug Conversation"
+            return ChatView(
                 chatViewModel: ChatViewModel(
                     apiClient: apiClient,
                     conversationId: DebugConstants.claudeConversationId,
-                    conversationName: "Debug Conversation",
+                    conversationName: name,
                     projectName: "Debug Project",
                     projectId: DebugConstants.chatStore,
                     projectFile: DebugConstants.projectFile,
                     lastActivityDate: Date(),
                     isWatching: true
-                )
+                ),
+                conversationName: name
             )
-
         }
     }
 #endif
@@ -77,6 +84,7 @@ extension ChatView {
             projectFile: projectFile,
             projectStore: projectStore,
         )
+        self.conversationName = conversationName
     }
 
     /// Existing conversation
@@ -98,6 +106,7 @@ extension ChatView {
             lastActivityDate: conversation.lastActivityDate,
             isWatching: conversation.isWatching
         )
+        self.conversationName = conversation.displayName
     }
 }
 
@@ -125,17 +134,19 @@ struct ChatView: View {
 
     @State private var fetchID: Int = 0
 
+    @State private var conversationName: String
+
     private let standardSpacing: CGFloat = UIConstants.standardSpacing
 
     private let bottomSpacer = Int.max
 
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: standardSpacing).fill(
-            .secondary.opacity(0.5)
-        )
-    }
-
-    private var cardPadding: CGFloat { standardSpacing * 2 / 3 }
+//    private var cardBackground: some View {
+//        RoundedRectangle(cornerRadius: standardSpacing).fill(
+//            .secondary.opacity(0.5)
+//        )
+//    }
+//
+//    private var cardPadding: CGFloat { standardSpacing * 2 / 3 }
 
     var body: some View {
         Group {
@@ -148,7 +159,32 @@ struct ChatView: View {
         .task(id: fetchID) {
             await chatViewModel.fetchConversationDetail()
         }
-        .navigationTitle(chatViewModel.conversationName)
+        .navigationTitle($conversationName)
+        /// binding will only change after user confirm the finish
+        /// it will **not** update as user types so we can perform server action by simply watching the change of this value.
+        /// `renameAction` modifier will NOT be triggered in this case
+        .onChange(of: conversationName) {
+            guard conversationName.trimmed != chatViewModel.conversationName,
+                !conversationName.trimmed.isEmpty
+            else {
+                conversationName = chatViewModel.conversationName
+                return
+            }
+            self.chatViewModel.renameConversation(to: conversationName)
+        }
+        // TODO: - factor NotificationCenter.default.post out to a new function
+        .onChange(of: chatViewModel.conversationName) {
+            self.conversationName = chatViewModel.conversationName
+            NotificationCenter.default.post(
+                SelectedConversationDidChange(
+                    conversation: .init(
+                        conversationId: chatViewModel.conversationId,
+                        projectId: chatViewModel.projectId,
+                    ),
+                    changeType: .rename(chatViewModel.conversationName)
+                )
+            )
+        }
         .navigationSubtitle(chatViewModel.projectName)
         .navigationBarTitleDisplayMode(.inline)
         .onTapGesture {
@@ -182,7 +218,7 @@ struct ChatView: View {
                 ForEach(nonResponseHistory.enumerated(), id: \.offset) {
                     _,
                     event in
-                    self.eventView(event)
+                    ChatEventView(event: event, history: self.history)
                 }
                 .id(historyViewID)
 
@@ -200,6 +236,7 @@ struct ChatView: View {
                 alignment: .top
             )
         }
+        .scrollDisabled(history.isEmpty)
         .refreshable {
             /// Calling `fetchConversationDetail` here will cause the request getting cancelled immediately
             self.fetchID += 1
@@ -207,20 +244,21 @@ struct ChatView: View {
         .onDisappear {
             NotificationCenter.default.post(
                 SelectedConversationDidChange(
-                    conversation: nil
+                    conversation: nil,
+                    changeType: nil
                 )
             )
         }
         .scrollPosition(id: $scrollPositionID, anchor: .bottom)
-        .defaultScrollAnchor(.bottom, for: .alignment)
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: history, initial: true) {
-            /// Not using `onAppear` to
-            /// 1. only update if there is history / fetch success
-            /// 2. set lastActivityDate as messages sent
-            guard !history.isEmpty,
+            /// Notes:
+            /// - history.count > 1 instead of empty check because
+            /// a new conversation with only user message is not available on the server side yet
+            /// - Not using `onAppear` to
+            ///     1. only update if there is history / fetch success
+            ///     2. set lastActivityDate as messages sent
+            guard history.count > 1,
                 let lastActivityDate = chatViewModel.lastActivityDate
             else { return }
             NotificationCenter.default.post(
@@ -228,8 +266,8 @@ struct ChatView: View {
                     conversation: .init(
                         conversationId: chatViewModel.conversationId,
                         projectId: chatViewModel.projectId,
-                        lastActivityDate: lastActivityDate
-                    )
+                    ),
+                    changeType: .newMessage(lastActivityDate)
                 )
             )
         }
@@ -260,7 +298,7 @@ struct ChatView: View {
         .toolbar {
             /// Disable watching for new conversation without any history
             /// because the conversation, technically speaking, does not exist on the mac yet
-            if self.chatViewModel.allowFetchWatchAction {
+            if self.chatViewModel.allowNonMessageAction {
                 ToolbarItem(placement: .topBarTrailing) {
                     /// try to watch a conversation without a history will fail
                     /// However, not disabling it here so that we can show the error message on why we cannot watch.
@@ -278,7 +316,7 @@ struct ChatView: View {
         .labelsHidden()
         .labelStyle(.iconOnly)
         .multilineTextAlignment(.leading)
-        .alert(error: $chatViewModel.watchError, actions: {})
+        .alert(error: $chatViewModel.alertError, actions: {})
     }
 
     @ContentBuilder
@@ -289,16 +327,57 @@ struct ChatView: View {
                     .controlSize(.extraLarge)
             } else if chatViewModel.fetchError == nil {
                 ContentUnavailableView(
-                    "No conversations",
-                    systemImage: "text.bubble"
+                    label: {
+                        Label(
+                            "No conversations",
+                            systemImage: "text.bubble"
+                        )
+                    },
+                    description: {
+                        Text("Send a message to start")
+                    },
+                    actions: {
+                        if self.chatViewModel.allowNonMessageAction {
+                            Button("Refresh") { fetchID += 1 }
+                        }
+                    }
                 )
                 .frame(maxHeight: .infinity, alignment: .center)
             }
         }
     }
 
-    @ContentBuilder
-    private func eventView(_ event: ChatEvent) -> some View {
+    private func scrollToEnd() {
+        scrollPositionID = nil
+        guard !nonResponseHistory.isEmpty else {
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(10))
+            withAnimation(.linear(duration: 0)) {
+                scrollPositionID = bottomSpacer
+            }
+        }
+    }
+}
+
+struct ChatEventView: View {
+    let event: ChatEvent
+    let history: [ChatEvent]
+
+    private let standardSpacing: CGFloat = UIConstants.standardSpacing
+
+    private let bottomSpacer = Int.max
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: standardSpacing).fill(
+            .secondary.opacity(0.5)
+        )
+    }
+
+    private var cardPadding: CGFloat { standardSpacing * 2 / 3 }
+
+    var body: some View {
         switch event {
         case .userMessage(let text):
             self.userMessage(text)
@@ -485,16 +564,4 @@ struct ChatView: View {
 
     }
 
-    private func scrollToEnd() {
-        scrollPositionID = nil
-        guard !nonResponseHistory.isEmpty else {
-            return
-        }
-        Task {
-            try? await Task.sleep(for: .milliseconds(10))
-            withAnimation(.smooth) {
-                scrollPositionID = bottomSpacer
-            }
-        }
-    }
 }

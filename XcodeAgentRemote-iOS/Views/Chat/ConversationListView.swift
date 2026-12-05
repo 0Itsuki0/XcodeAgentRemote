@@ -22,13 +22,14 @@ struct ConversationListView: View {
     let apiClient: APIServerClient
 
     let refresh: () async -> Void
+    //    let newConversationCreated: (_ name: String)
     let fetchError: NetworkError?
     let fetching: Bool
 
     @State private var newConversation: NewConversationParameter?
 
     @State private var searchQuery: String = ""
-    
+
     @State private var deleteError: Error?
 
     private var allConversation: [XcodeConversation] {
@@ -96,7 +97,10 @@ struct ConversationListView: View {
                     .fontWeight(.medium)
                 }
             }
+            .onDelete(perform: deleteConversation)
         }
+        .alert(error: $deleteError, actions: {})
+        .scrollDisabled(allConversation.isEmpty)
         .contentMargins(.top, UIConstants.standardTopMargin)
         .refreshable {
             await self.refresh()
@@ -154,6 +158,23 @@ struct ConversationListView: View {
         }
     }
 
+    func deleteConversation(_ indexSet: IndexSet) {
+        let conversations = self.filteredConversation
+        let selectedConversations = indexSet.map { conversations[$0] }
+        Task {
+            do {
+                for conversation in selectedConversations {
+                    let _ = try await apiClient.deleteConversation(
+                        id: conversation.id
+                    )
+                }
+            } catch {
+                self.deleteError = error
+            }
+            await self.refresh()
+        }
+    }
+
     @ContentBuilder
     private var centerOverlay: some View {
         if allConversation.isEmpty {
@@ -169,7 +190,7 @@ struct ConversationListView: View {
                         )
                     },
                     actions: {
-                        Button("refresh", action: refreshSync)
+                        Button("Refresh", action: refreshSync)
                     }
                 )
                 .frame(maxHeight: .infinity, alignment: .center)
@@ -257,7 +278,6 @@ struct NewConversationButton: View {
                 .disabled(newConversationName.trimmed.isEmpty)
             }
         }
-
     }
 
     @ContentBuilder

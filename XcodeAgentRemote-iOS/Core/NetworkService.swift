@@ -60,6 +60,7 @@ nonisolated enum NetworkError: Error, LocalizedError {
 nonisolated enum HTTPMethod: String, Sendable {
     case get = "GET"
     case post = "POST"
+    case delete = "DELETE"
 }
 
 nonisolated enum NetworkService {
