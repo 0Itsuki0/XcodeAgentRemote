@@ -85,6 +85,51 @@ private let category = Logger.category(#fileID)
     /// id to force the entire history to refresh
     private(set) var historyViewID = UUID()
 
+    private let isNewConversation: Bool
+
+    /// wether the app should perform save / watch / read / fetch on the conversation
+    /// actions on a a new conversation without any message will fail
+    /// because the conversation is technically speaking not created yet.
+    var allowFetchWatchAction: Bool {
+        if !isNewConversation { return true }
+        return !self.history.isEmpty
+    }
+
+    /// New Conversation
+    init(
+        apiClient: APIServerClient,
+        provider: AgentProviderInfo,
+        conversationName: String,
+        projectName: String,
+        projectId: String,
+        projectFile: URL,
+        projectStore: URL,
+    ) {
+        self.apiClient = apiClient
+        self.conversationId = UUID().uuidString
+        self.conversationName = conversationName
+        self.projectName = projectName
+        self.projectId = projectId
+        self.projectFile = projectFile
+        self.isNewConversation = true
+        self.isWatching = false
+
+        self.conversationDetail = .init(
+            id: conversationId,
+            name: conversationName,
+            provider: provider,
+            isArchived: false,
+            isUnread: false,
+            history: [],
+            project: .init(
+                name: projectName,
+                projectFile: projectFile,
+                store: projectStore
+            )
+        )
+    }
+
+    /// Existing conversation
     init(
         apiClient: APIServerClient,
         conversationId: String,
@@ -103,6 +148,7 @@ private let category = Logger.category(#fileID)
         self.projectFile = projectFile
         self.lastActivityDate = lastActivityDate
         self.isWatching = isWatching
+        self.isNewConversation = false
     }
 
     #if DEBUG
@@ -127,6 +173,7 @@ private let category = Logger.category(#fileID)
             self.projectFile = DebugConstants.projectFile
             self.lastActivityDate = Date()
             self.isWatching = false
+            self.isNewConversation = false
         }
 
         private static func loadHistoryFromFile(_ url: URL?) -> [ChatEvent] {
@@ -150,6 +197,7 @@ private let category = Logger.category(#fileID)
 
     func fetchConversationDetail() async {
         guard !self.isFetching else { return }
+        guard self.allowFetchWatchAction else { return }
         self.fetchError = nil
         self.isFetching = true
         defer { self.isFetching = false }
@@ -167,6 +215,8 @@ private let category = Logger.category(#fileID)
 
     func watchConversation(shouldWatch: Bool) {
         guard !self.isProcessingWatch else { return }
+        guard self.allowFetchWatchAction else { return }
+
         self.watchError = nil
         self.isProcessingWatch = true
         defer { self.isProcessingWatch = false }
@@ -227,17 +277,40 @@ private let category = Logger.category(#fileID)
         modelID: String? = nil
     ) {
         guard !self.isResponding else { return }
+
+        let isNew = self.isNewConversation && self.history.isEmpty
+
         self.appendHistory(.userMessage(prompt))
         self.isResponding = true
         self.turnError = nil
-        let stream = apiClient.sendMessage(
-            prompt,
-            conversationID: conversationId,
-            projectFile: projectFile,
-            permissionModeOverride: permissionModeOverride,
-            permissionTimeout: self.permissionTimeout,
-            modelID: modelID
-        )
+        let stream: AsyncThrowingStream<ChatEvent, Error>
+        if isNew {
+            // TODO: - check create new conversation
+            print("new conversation")
+
+            stream = apiClient.startConversation(
+                id: self.conversationId,
+                projectFile: projectFile,
+                agent: self.providerInfo?.name ?? .claude,
+                name: conversationName,
+                prompt: prompt,
+                permissionModeOverride: permissionModeOverride,
+                permissionTimeout: self.permissionTimeout,
+                modelID: modelID
+            )
+        } else {
+            print("existing conversation")
+
+            stream = apiClient.sendMessage(
+                prompt,
+                conversationID: conversationId,
+                projectFile: projectFile,
+                permissionModeOverride: permissionModeOverride,
+                permissionTimeout: self.permissionTimeout,
+                modelID: modelID
+            )
+        }
+
         self.streamEvent(stream)
     }
 

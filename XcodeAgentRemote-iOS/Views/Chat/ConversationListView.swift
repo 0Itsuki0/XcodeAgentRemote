@@ -6,8 +6,12 @@
 //
 
 import SwiftUI
+ 
+struct NewConversationParameter: Hashable {
+    let name: String
+    let provider: AgentProviderInfo
+}
 
-// TODO: - add a create new button (maybe use a menu and show a list of providers upon tap)
 struct ConversationListView: View {
 
     let conversations: [XcodeConversation]
@@ -19,6 +23,13 @@ struct ConversationListView: View {
     let refresh: () async -> Void
     let error: NetworkError?
     let fetching: Bool
+
+    @State private var newConversation: NewConversationParameter?
+    @State private var newConversationProvider: AgentProviderInfo?
+    @State private var showProviderMenu: Bool = false
+
+    /// `nil`: fetching
+    @State private var fetchProviderResult: Result<[AgentProviderInfo], Error>?
 
     @State private var searchQuery: String = ""
 
@@ -62,7 +73,6 @@ struct ConversationListView: View {
                     )
                 } label: {
                     VStack(alignment: .leading, spacing: standardSpacing / 2) {
-
                         HStack(spacing: standardSpacing / 2) {
                             if conversation.isUnread
                                 || conversation.id == tappedConversationId
@@ -104,6 +114,53 @@ struct ConversationListView: View {
         .onChange(of: allConversation, initial: true) {
             handleTappedConversation(shouldTryRefetch: false)
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+//                Button("New") {
+//                    // TODO: - replace with Menu showing provider choices
+//                    // menu content if error: error message + retry; loading: loader
+//                    self.newConversation = .init(
+//                        name: "test",
+//                        provider: .init(
+//                            name: .claude,
+//                            supported: true,
+//                            models: [],
+//                            supportsCustomModelIdentifier: true
+//                        )
+//                    )
+//                }
+                
+                /// Using custom popover here because
+                /// Menu don't support ProgressView (won't show up)
+                /// nor text with custom color (once selectionDisabled is applied, colors are ignored. If using button, there will be a hover effect and button style override doesn't apply for menu buttons)
+                Button("Options") {
+                    showProviderMenu.toggle()
+                }
+                .popover(isPresented: $showProviderMenu, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 12) {
+//                        Button("Available Action") {
+//                            showProviderMenu = false
+//                        }
+//                        .foregroundStyle(.primary)
+                        ProgressView()
+                        Divider()
+                        Text("error...")
+                            .tint(.red)
+                            .foregroundStyle(.red, .red, .red)
+                        
+                    }
+                    .padding()
+                    .frame(minWidth: 180, alignment: .leading)
+                    .presentationCompactAdaptation(.popover) // Prevents sheet presentation on iPhone
+                }
+            }
+        }
+        // TODO: - show conversation name entry, binding on selected provider
+//        .alert(<#T##titleKey: LocalizedStringKey##LocalizedStringKey#>, item: <#T##Binding<T?>#>, actions: <#T##(T) -> View#>, message: <#T##(T) -> View#>)
+        .navigationDestination(item: $newConversation) { conversation in
+            // TODO: - hook in chatview
+        }
+        // TODO: - fetch providers on appear
     }
 
     private func handleTappedConversation(shouldTryRefetch: Bool) {

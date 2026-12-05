@@ -24,6 +24,12 @@ nonisolated private let category = Logger.category(#fileID)
 ///   such chat or its transcript is missing, 501 not implemented. Listed conversations carry `isWatching`.
 /// - `POST /conversations/<Xcode chat UUID>/read` → `{"status": "ok"}` once the chat is marked read in Xcode's navigator
 ///   (`ChatStore.markRead`); 404 no such chat.
+/// - `DELETE /conversations/<Xcode chat UUID>` → `{"status": "ok"}` once the chat is removed from Xcode's store and no
+///   longer watched (`ChatStore.delete`); the agent's session is kept, as Xcode does. 404 no such chat, 409 a turn runs
+///   in it.
+/// - `POST /conversations/<Xcode chat UUID>/rename` with `RenameConversationRequest` (`{"name": "…"}`) →
+///   `{"status": "ok"}` once the chat's name is changed in Xcode's store (`ChatStore.rename`). 404 no such chat, 409 a
+///   turn runs in it.
 /// - `POST /conversations` with `CreateConversationRequest` (`project` is a file URL): a new chat with the client's id
 ///   (a UUID, any case) and its first prompt → SSE stream of the first turn, like a `.prompt` below; the answers to its
 ///   requests go to `/conversations/<id>/messages`. Before the stream: 400 the id is not a UUID, 409 it is already a
@@ -253,6 +259,47 @@ actor APIServer {
             )
             do {
                 try ChatStore.markRead(conversationID: conversationID)
+            } catch let error as XcodeChatError {
+                throw httpError(error)
+            }
+            return SuccessResponse()
+        }
+
+        router.delete(RouterPath(APIServerConstants.conversationPath)) {
+            _,
+            context -> SuccessResponse in
+            logger.info(
+                category: category,
+                message: "DELETE /\(APIServerConstants.conversationPath)"
+            )
+            let conversationID = try context.parameters.require(
+                APIServerConstants.conversationIDParameter
+            )
+            do {
+                try ChatStore.delete(conversationID: conversationID)
+            } catch let error as XcodeChatError {
+                throw httpError(error)
+            }
+            await stopWatchingConversation(conversationID)
+            return SuccessResponse()
+        }
+
+        router.post(RouterPath(APIServerConstants.renamePath)) {
+            request,
+            context -> SuccessResponse in
+            logger.info(
+                category: category,
+                message: "POST /\(APIServerConstants.renamePath)"
+            )
+            let conversationID = try context.parameters.require(
+                APIServerConstants.conversationIDParameter
+            )
+            let body = try await request.decode(
+                as: RenameConversationRequest.self,
+                context: context
+            )
+            do {
+                try ChatStore.rename(conversationID: conversationID, to: body.name)
             } catch let error as XcodeChatError {
                 throw httpError(error)
             }

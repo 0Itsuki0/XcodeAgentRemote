@@ -2,8 +2,8 @@
 //  ChatWatcherTests.swift
 //  XcodeAgentRemoteTests
 //
-//  ChatWatcher, and the server's `POST /conversations/:conversationID/watch` and `isWatching`, against a real chat of
-//  the Demo10 project (nothing is written to it).
+//  ChatWatcher, and the server's `POST /conversations/:conversationID/watch` and `isWatching`, against a chat of the
+//  Demo10 project with a started session, made for each test and deleted after it (`.startedTestChat`).
 //
 
 #if os(macOS)
@@ -11,14 +11,13 @@
     import Testing
     @testable import XcodeAgentRemote
 
-    /// A chat of the Demo10 project (`DebugConstants.conversationId`).
-    private let conversationID = "1170A351-FBFE-4317-8FA7-4F65AC6F3B64"
     private let unknownID = "00000000-0000-0000-0000-000000000000"
 
     @Suite(.serialized)
     struct ChatWatcherTests {
 
-        @Test func watchesAndStops() async throws {
+        @Test(.startedTestChat) func watchesAndStops() async throws {
+            let conversationID = try TestChat.id()
             let watcher = ChatWatcher()
             try await watcher.watchConversation(conversationID)
             #expect(watcher.watchingConversationIds == [conversationID])
@@ -41,7 +40,7 @@
 
         @Test func stoppingUnwatchedDoesNothing() async {
             let watcher = ChatWatcher()
-            await watcher.stopWatchingConversation(conversationID)
+            await watcher.stopWatchingConversation(unknownID)
             #expect(watcher.watchingConversationIds.isEmpty)
         }
     }
@@ -49,7 +48,8 @@
     @Suite(.serialized)
     struct WatchEndpointTests {
 
-        @Test func watchAndUnwatch() async throws {
+        @Test(.startedTestChat) func watchAndUnwatch() async throws {
+            let conversationID = try TestChat.id()
             let watcher = ChatWatcher()
             let server = APIServer(
                 watchingConversations: { watcher.watchingConversationIds },
@@ -79,12 +79,12 @@
             #expect(try await post(watchURL(conversationID), watch: true) == 200)
             #expect(watcher.watchingConversationIds == [conversationID])
             #expect(try await isWatching(conversationURL) == true)
-            #expect(try await isWatchingInProjects(base) == true)
+            #expect(try await isWatchingInProjects(base, conversationID) == true)
 
             #expect(try await post(watchURL(conversationID), watch: false) == 200)
             #expect(watcher.watchingConversationIds.isEmpty)
             #expect(try await isWatching(conversationURL) == false)
-            #expect(try await isWatchingInProjects(base) == false)
+            #expect(try await isWatchingInProjects(base, conversationID) == false)
 
             #expect(try await post(watchURL(unknownID), watch: true) == 404)
             #expect(watcher.watchingConversationIds.isEmpty)
@@ -110,7 +110,7 @@
         }
 
         /// `isWatching` of the conversation in `GET /projects`.
-        private func isWatchingInProjects(_ base: URL) async throws -> Bool? {
+        private func isWatchingInProjects(_ base: URL, _ conversationID: String) async throws -> Bool? {
             let (data, _) = try await URLSession.shared.data(
                 from: base.appending(path: APIServerConstants.projectsPath)
             )

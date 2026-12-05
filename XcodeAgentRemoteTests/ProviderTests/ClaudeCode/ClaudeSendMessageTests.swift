@@ -3,7 +3,7 @@
 //  XcodeAgentRemoteTests
 //
 //  Runs sendMessage against the real agent.
-//  These send real turns to an existing chat of the Demo10 project (they are recorded in Xcode's chat store).
+//  These send real turns to a chat of the Demo10 project, made for each test and deleted after it (`.testChat`).
 //
 
 #if os(macOS)
@@ -11,13 +11,11 @@ import Foundation
 import Testing
 @testable import XcodeAgentRemote
 
-@Suite(.serialized)
+@Suite(.serialized, .testChat)
 struct ClaudeSendMessageTests {
 
     /// The Demo10 project (the one `ClaudeScenarioTests` uses).
     static let project = ScenarioTestCommon.project
-    /// A chat of the Demo10 project (`DebugConstants.conversationId`).
-    static let conversationID = "1170A351-FBFE-4317-8FA7-4F65AC6F3B64"
 
     static func events(_ prompt: String, to target: MessageTarget,
                        permissionModeOverride: PermissionMode? = nil) async throws -> [ChatEvent] {
@@ -29,9 +27,10 @@ struct ClaudeSendMessageTests {
     }
 
     @Test func completesTurn() async throws {
+        let conversationID = try TestChat.id()
         let events = try await Self.events(
             "Reply with only the word pong.",
-            to: .conversation(id: Self.conversationID, project: Self.project))
+            to: .conversation(id: conversationID, project: Self.project))
 
         #expect(!events.contains { if case .userMessage = $0 { true } else { false } })
         let reply = events.compactMap { if case .assistantMessage(let text) = $0 { text } else { nil } }.joined()
@@ -40,6 +39,7 @@ struct ClaudeSendMessageTests {
     }
 
     @Test func deniedPermissionRequestInManualMode() async throws {
+        let conversationID = try TestChat.id()
         let file = URL(filePath: NSTemporaryDirectory()).appending(path: "permission-test-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: file) }
 
@@ -48,7 +48,7 @@ struct ClaudeSendMessageTests {
         // Each stream ends where the turn waits for the user; the answer's stream continues the turn.
         var stream = XcodeChat.sendMessage(
             "Use the Bash tool to run: touch \(file.path). If it is denied, say DENIED and stop.",
-            to: .conversation(id: Self.conversationID, project: Self.project),
+            to: .conversation(id: conversationID, project: Self.project),
             permissionModeOverride: .manual
         )
         while true {
@@ -73,8 +73,9 @@ struct ClaudeSendMessageTests {
     /// A second message to a chat whose turn is still running (here: waiting on a request) is refused; once that turn
     /// ended, the chat takes messages again.
     @Test func refusesSecondMessageWhileRunning() async throws {
+        let conversationID = try TestChat.id()
         let file = URL(filePath: NSTemporaryDirectory()).appending(path: "busy-test-\(UUID().uuidString)")
-        let target = MessageTarget.conversation(id: Self.conversationID, project: Self.project)
+        let target = MessageTarget.conversation(id: conversationID, project: Self.project)
         var events: [ChatEvent] = []
         for try await event in XcodeChat.sendMessage(
             "Use the Bash tool to run: touch \(file.path). If it is denied, say DENIED and stop.",
@@ -96,7 +97,8 @@ struct ClaudeSendMessageTests {
 
     /// A plan isn't streamed as a tool use (only its request), but its card is still recorded in Xcode's chat.
     @Test func recordsPlanCard() async throws {
-        let target = MessageTarget.conversation(id: Self.conversationID, project: Self.project)
+        let conversationID = try TestChat.id()
+        let target = MessageTarget.conversation(id: conversationID, project: Self.project)
         var events: [ChatEvent] = []
         var stream = XcodeChat.sendMessage(
             "Enter plan mode with the EnterPlanMode tool, then present a one-step plan to run `echo planned` with the ExitPlanMode tool. After it is approved, run it with Bash and reply with the output.",
@@ -119,7 +121,7 @@ struct ClaudeSendMessageTests {
         #expect(!events.contains { if case .toolUse(let toolUse) = $0 { toolUse.id == id } else { false } })
 
         let chat = ChatStore.storeDirectory(forProject: Self.project)
-            .appending(path: Self.conversationID).appending(path: "conversation.plist")
+            .appending(path: conversationID).appending(path: "conversation.plist")
         let plist = try Data(contentsOf: chat)
         #expect(plist.range(of: Data(id.utf8)) != nil, "the plan's card is not in the chat")
     }

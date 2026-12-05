@@ -228,7 +228,7 @@ nonisolated struct APIServerClient: Sendable {
     /// project doesn't exist, 501 if its agent is not implemented.
     func startConversation(
         id: String,
-        project: URL,
+        projectFile: URL,
         agent: AgentProviderName,
         name: String? = nil,
         prompt: String,
@@ -240,7 +240,7 @@ nonisolated struct APIServerClient: Sendable {
             url: baseURL.appending(path: APIServerConstants.conversationsPath),
             body: CreateConversationRequest(
                 id: id,
-                project: project,
+                project: projectFile,
                 agent: agent,
                 name: name,
                 prompt: prompt,

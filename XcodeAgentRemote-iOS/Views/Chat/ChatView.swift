@@ -57,6 +57,12 @@ where
 #endif
 
 extension ChatView {
+    
+    // TODO: - add new conversation init
+    /// New conversation
+    
+    
+    /// Existing conversation
     init(
         apiClient: APIServerClient,
         conversation: XcodeConversation,
@@ -235,18 +241,22 @@ struct ChatView: View {
             EntryView(focused: $focused)
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                /// try to watch a conversation without a history will fail
-                /// However, not disabling it here so that we can show the error message on why we cannot watch.
-                Button(chatViewModel.isWatching ? "Unwatch" : "Watch") {
-                    chatViewModel.watchConversation(
-                        shouldWatch: !chatViewModel.isWatching
-                    )
+            /// Disable watching for new conversation without any history
+            /// because the conversation, technically speaking, does not exist on the mac yet
+            if self.chatViewModel.allowFetchWatchAction {
+                ToolbarItem(placement: .topBarTrailing) {
+                    /// try to watch a conversation without a history will fail
+                    /// However, not disabling it here so that we can show the error message on why we cannot watch.
+                    Button(chatViewModel.isWatching ? "Unwatch" : "Watch") {
+                        chatViewModel.watchConversation(
+                            shouldWatch: !chatViewModel.isWatching
+                        )
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.link)
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.link)
+                .sharedBackgroundVisibility(.hidden)
             }
-            .sharedBackgroundVisibility(.hidden)
         }
         .labelsHidden()
         .labelStyle(.iconOnly)

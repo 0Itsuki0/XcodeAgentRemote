@@ -144,6 +144,107 @@ nonisolated extension ChatStore {
         try writePlist(navigator, to: file, format: format)
     }
 
+    // MARK: - Rename / Delete
+
+    // Both are Xcode-side only: the agent's own session (Claude's transcript, Codex's rollout) keeps no chat name, and
+    // Xcode leaves it (and the chat's git snapshots) in place when it deletes a chat.
+
+    /// Renames a chat: `name` in its `conversation.plist`, its `metadata.plist` and its store's manifest entry.
+    /// Throws `XcodeChatError.chatNotFound` if no store has the chat, `.conversationRunning` while a turn runs in it
+    /// (the turn saves the chat as it loaded it, so the old name would come back).
+    static func rename(conversationID: String, to name: String) throws {
+        try rename(conversationID: conversationID, to: name, store: chatStore(conversationID: conversationID))
+    }
+
+    /// Renames a chat of `store` (`rename(conversationID:to:)`).
+    static func rename(conversationID: String, to name: String, store: URL) throws {
+        guard let folder = item(named: conversationID, in: store) else {
+            throw XcodeChatError.chatNotFound(id: conversationID)
+        }
+        try checkNotRunning(conversationID: conversationID, store: store)
+        try modifyPlist(at: folder.appending(path: "conversation.plist")) {
+            (plist: inout [String: Any]) in plist["name"] = name
+        }
+        try modifyPlist(at: folder.appending(path: "metadata.plist")) {
+            (plist: inout [String: Any]) in plist["name"] = name
+        }
+        try modifyPlist(at: store.appending(path: "CodingAssistantManifest.plist")) {
+            (manifest: inout [Any]) in
+            manifest = manifest.map { entry in
+                guard var entry = entry as? [String: Any],
+                    (entry["id"] as? String).map({ sameID($0, conversationID) }) == true
+                else { return entry }
+                entry["name"] = name
+                return entry
+            }
+        }
+    }
+
+    /// Deletes a chat as Xcode does: its folder, its manifest entry and its navigator state (its `navigatorConversations`
+    /// state, `rootNodeOrder` and group membership). Throws `XcodeChatError.chatNotFound` if no store has the chat,
+    /// `.conversationRunning` while a turn runs in it (the turn would save the chat again when it ends).
+    static func delete(conversationID: String) throws {
+        try delete(conversationID: conversationID, store: chatStore(conversationID: conversationID))
+    }
+
+    /// Deletes a chat of `store` (`delete(conversationID:)`).
+    static func delete(conversationID: String, store: URL) throws {
+        guard let folder = item(named: conversationID, in: store) else {
+            throw XcodeChatError.chatNotFound(id: conversationID)
+        }
+        try checkNotRunning(conversationID: conversationID, store: store)
+        let isOther = { (id: Any) in
+            (id as? String).map { !sameID($0, conversationID) } ?? true
+        }
+        try modifyPlist(at: store.appending(path: "CodingAssistantManifest.plist")) {
+            (manifest: inout [Any]) in
+            manifest = manifest.filter { isOther(($0 as? [String: Any])?["id"] as Any) }
+        }
+        try modifyPlist(at: store.appending(path: "CodingAssistantNavigator.plist")) {
+            (navigator: inout [String: Any]) in
+            // Swift's `[UUID: State]` is written as a flat `[id, state, id, state, ...]` list.
+            if let states = navigator["navigatorConversations"] as? [Any] {
+                navigator["navigatorConversations"] = stride(from: 0, to: states.count - 1, by: 2)
+                    .filter { isOther(states[$0]) }
+                    .flatMap { [states[$0], states[$0 + 1]] }
+            }
+            if let order = navigator["rootNodeOrder"] as? [Any] {
+                navigator["rootNodeOrder"] = order.filter(isOther)
+            }
+            if let groups = navigator["groups"] as? [Any] {
+                navigator["groups"] = groups.map { group in
+                    guard var group = group as? [String: Any],
+                        let members = group["memberConversationIDs"] as? [Any]
+                    else { return group }
+                    group["memberConversationIDs"] = members.filter(isOther)
+                    return group
+                }
+            }
+        }
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    /// Throws `.conversationRunning` if the app is running a turn in the chat's session.
+    private static func checkNotRunning(conversationID: String, store: URL) throws {
+        if let sessionID = try? providerSessionID(store: store, conversationID: conversationID),
+            RunningSessions.contains(sessionID)
+        {
+            throw XcodeChatError.conversationRunning(conversationID: conversationID)
+        }
+    }
+
+    /// Changes a plist file in place, keeping its format and the keys not changed. A missing file, or one whose root
+    /// is not a `T`, is left alone.
+    private static func modifyPlist<T>(at file: URL, _ change: (inout T) -> Void) throws {
+        guard let data = try? Data(contentsOf: file) else { return }
+        var format = PropertyListSerialization.PropertyListFormat.xml
+        guard
+            var plist = try PropertyListSerialization.propertyList(from: data, format: &format) as? T
+        else { return }
+        change(&plist)
+        try writePlist(plist, to: file, format: format)
+    }
+
     // MARK: - A conversation
 
     /// One conversation in full, given Xcode's chat UUID: its fields, its history (`history(conversationID:)`) and its

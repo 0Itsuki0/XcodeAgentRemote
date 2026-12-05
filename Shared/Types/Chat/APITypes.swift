@@ -29,6 +29,11 @@ nonisolated struct WatchRequest: Codable, Sendable {
     var watch: Bool
 }
 
+/// The request body of `POST /conversations/<id>/rename`: the chat's new name.
+nonisolated struct RenameConversationRequest: Codable, Sendable {
+    var name: String
+}
+
 /// Response to `GET /providers`: `[AgentProviderInfo]`
 /// One agent provider: whether this app supports it, and the models the provider itself offers.
 nonisolated struct AgentProviderInfo: Codable, Sendable, Hashable, Equatable {

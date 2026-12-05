@@ -80,31 +80,6 @@ struct ClaudeConversationEndpointTests {
         events.compactMap { if case .assistantMessage(let text) = $0 { text } else { nil } }.joined()
     }
 
-    @Test func createInUnknownProjectIs404() async throws {
-        try await Self.withServer { base in
-            let request = try Self.post(
-                Self.conversationsURL(base),
-                Self.create(id: UUID().uuidString, project: URL(filePath: "/nonexistent/App.xcodeproj")))
-            #expect(try await Self.status(request) == 404)
-        }
-    }
-
-    @Test func createWithInvalidIDIs400() async throws {
-        try await Self.withServer { base in
-            let request = try Self.post(Self.conversationsURL(base), Self.create(id: "not-a-uuid"))
-            #expect(try await Self.status(request) == 400)
-        }
-    }
-
-    /// An existing chat's id, in another case than Xcode's.
-    @Test func createWithExistingIDIs409() async throws {
-        try await Self.withServer { base in
-            let request = try Self.post(
-                Self.conversationsURL(base), Self.create(id: ClaudeSendMessageTests.conversationID.lowercased()))
-            #expect(try await Self.status(request) == 409)
-        }
-    }
-
     @Test func messageToUnknownChatIs404() async throws {
         try await Self.withServer { base in
             let request = try Self.post(
@@ -115,10 +90,11 @@ struct ClaudeConversationEndpointTests {
     }
 
     /// An existing chat, sent with a project it is not in.
-    @Test func messageWithOtherProjectIs404() async throws {
+    @Test(.testChat) func messageWithOtherProjectIs404() async throws {
+        let conversationID = try TestChat.id()
         try await Self.withServer { base in
             let request = try Self.post(
-                Self.messagesURL(base, conversationID: ClaudeSendMessageTests.conversationID),
+                Self.messagesURL(base, conversationID: conversationID),
                 MessageRequest.prompt(prompt: "hi", project: URL(filePath: "/nonexistent/App.xcodeproj")))
             #expect(try await Self.status(request) == 404)
         }

@@ -29,6 +29,8 @@ nonisolated enum APIServerConstants {
     /// `GET /conversations/<Xcode chat UUID>` → `XcodeConversationDetail`: one conversation in full, with its history
     /// and its project (`ChatStore.conversation(id:)`). 404 if there is no such chat (or its session is missing), 501
     /// if history is not implemented for its agent.
+    /// `DELETE /conversations/<Xcode chat UUID>` → `SuccessResponse` once the chat is removed from Xcode's store (the
+    /// agent's session is kept, as Xcode does). 404 if there is no such chat, 409 while a turn runs in it.
     static let conversationPath = "conversations/:\(conversationIDParameter)"
     /// `POST /conversations/<Xcode chat UUID>/watch` with a `WatchRequest` body → `SuccessResponse` once the Mac started
     /// (or stopped) watching the conversation's session. 404 if there is no such chat (or its transcript is missing),
@@ -37,12 +39,16 @@ nonisolated enum APIServerConstants {
     /// `POST /conversations/<Xcode chat UUID>/read` → `SuccessResponse` once the chat is marked read in Xcode's
     /// navigator (`isUnread` false). 404 if there is no such chat.
     static let readPath = "conversations/:\(conversationIDParameter)/read"
+    /// `POST /conversations/<Xcode chat UUID>/rename` with a `RenameConversationRequest` body → `SuccessResponse` once
+    /// the chat's name is changed in Xcode's store. 404 if there is no such chat, 409 while a turn runs in it.
+    static let renamePath = "conversations/:\(conversationIDParameter)/rename"
     /// `GET /providers` → `[AgentProviderInfo]`: every agent provider, whether this app supports it, and the models
     /// the provider offers (`AgentProviders.infos`).
     static let providersPath = "providers"
 
     // MARK: - Path parameters
-    /// The path parameter for Xcode's chat UUID in `conversationPath`, `messagePath`, `watchPath` and `readPath`.
+    /// The path parameter for Xcode's chat UUID in `conversationPath`, `messagePath`, `watchPath`, `readPath` and
+    /// `renamePath`.
     static let conversationIDParameter = "conversationID"
 
     /// The path with its `:conversationID` replaced by `conversationID` (what the client requests).
