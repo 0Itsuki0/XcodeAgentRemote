@@ -37,7 +37,7 @@
 - MacOS: [GitHub Release](https://github.com/0Itsuki0/XcodeAgentRemote/releases)
 - iOS: [App Store](https://apps.apple.com/us/app/xcodeagentremote/id6839869136)
 
-Matching version: MacOS `1.0.0` + iOS `1.0.0`.
+Matching version: MacOS `1.1.0` + iOS `1.1.0`.
 
 ### Permissions Required
 
